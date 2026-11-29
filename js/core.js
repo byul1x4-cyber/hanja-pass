@@ -221,7 +221,7 @@
     const isHome = ["home", "learn", "exam", "records"].includes(r.name);
     document.getElementById("btnBack").classList.toggle("is-on", !isHome);
     // 하단 탭
-    const tabName = { home: "home", learn: "learn", list: "learn", search: "learn", flash: "learn", write: "learn", detail: "learn", exam: "exam", "exam-real": "exam", mock: "exam", "write-exam": "exam", run: "exam", records: "records", bookmarks: "records", wrong: "records", stats: "records", settings: "home" }[r.name] || "home";
+    const tabName = { home: "home", learn: "learn", list: "learn", search: "learn", flash: "learn", write: "learn", detail: "learn", exam: "exam", "exam-real": "exam", mock: "exam", quiz: "exam", "write-exam": "exam", run: "exam", records: "records", bookmarks: "records", wrong: "records", stats: "records", settings: "home" }[r.name] || "home";
     document.querySelectorAll("#tabbar a").forEach(a => a.classList.toggle("active", a.dataset.tab === tabName));
     view.scrollTop = 0;
     const out = route.render(r);

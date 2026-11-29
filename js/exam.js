@@ -262,6 +262,26 @@
         if (!qs) { root.innerHTML = '<div class="empty"><b>이 급수는 예상문제를 만들 자료가 없습니다</b>배정한자 자료가 준비된 급수를 선택해 주세요.</div><a class="btn block" href="#/exam">돌아가기</a>'; return; }
         const g = HP.grade();
         cfg = { mode: "mock", title: "실전 모의고사", gradeLabel: g.label, minutes: g.minutes, pass: g.pass, questions: qs, source: "예상문제 (실제 출제 비중 반영)" };
+      } else if (r.params.quiz) {
+        const key = r.params.quiz;
+        const cx = scopeData();
+        const qs = [];
+        const used = new Set();
+        for (let k = 0; k < 10; k++) {
+          let cand = null;
+          for (let t = 0; t < 8 && !cand; t++) {
+            const q = G[key] ? G[key](cx) : null;
+            if (!q) break;
+            const sig = (q.a || "") + (q.prompt || "").slice(-16);
+            if (used.has(sig)) continue;
+            used.add(sig); cand = q;
+          }
+          if (!cand) break;
+          qs.push(cand);
+        }
+        if (!qs.length) { root.innerHTML = '<div class="empty"><b>이 유형은 만들 자료가 부족합니다</b></div><a class="btn block" href="#/quiz">돌아가기</a>'; return; }
+        const g = HP.grade();
+        cfg = { mode: "quiz", title: "유형별 퀴즈 · " + (QUIZ_TYPES.find(t => t[0] === key) || ["", key])[1], gradeLabel: g.label, minutes: 0, pass: Math.ceil(qs.length * 0.7), questions: qs, source: "유형별 집중 퀴즈 " + qs.length + "문항" };
       } else if (r.params.write) {
         const n = parseInt(r.params.n || "20", 10);
         const qs = buildWriteExam(n);
@@ -541,7 +561,7 @@
         i = 0; answers = new Array(n).fill(null); done = false; left = (cfg.minutes || 0) * 60;
         startTimer(); render();
       });
-      root.querySelector("#out").addEventListener("click", () => HP.go(cfg.mode === "real" ? "exam-real" : "exam"));
+      root.querySelector("#out").addEventListener("click", () => HP.go(cfg.mode === "real" ? "exam-real" : cfg.mode === "quiz" ? "quiz" : "exam"));
     }
 
     function startTimer() {
@@ -559,6 +579,49 @@
     startTimer();
     render();
   }
+
+  // ── 유형별 집중 퀴즈 ────────────────
+  const QUIZ_TYPES = [
+    ["reading", "독음", "한자어를 읽는 소리"],
+    ["hunum", "훈음", "한자의 뜻과 음"],
+    ["hunumMC", "훈음 고르기", "보기에서 훈음 찾기"],
+    ["wordMC", "한자어 찾기", "뜻에 맞는 한자어"],
+    ["antonym", "반의어·상대어", "반대 뜻 한자"],
+    ["synonym", "유의어", "비슷한 뜻 한자"],
+    ["homophone", "동음이의어", "같은 소리 다른 한자"],
+    ["definition", "뜻풀이", "뜻을 보고 한자어"],
+    ["idiom", "성어 완성", "사자성어 빈칸"],
+    ["yakja", "약자", "획 줄인 한자"],
+    ["radical", "부수", "한자의 부수"],
+    ["strokes", "획수", "한자의 총획"],
+    ["writeword", "한자 쓰기", "뜻을 보고 직접 쓰기"]
+  ];
+
+  HP.routes.quiz = {
+    title: "유형별 집중 퀴즈",
+    render() {
+      const g = HP.grade();
+      const cx = scopeData();
+      const avail = QUIZ_TYPES.map(([id, label, sub]) => {
+        const q = G[id] ? G[id](cx) : null;
+        return { id, label, sub, ok: !!q };
+      });
+      return '<div class="page-head"><h1>유형별 집중 퀴즈</h1><p>' + HP.org().name + " " + g.label + " · 10문항씩 바로 채점</p></div>" +
+        '<div class="menu">' + avail.map(t =>
+          t.ok
+            ? '<button class="menu-item" data-quiz="' + t.id + '"><span class="menu-item__icon ' + (t.id === "writeword" ? "gold" : t.id === "idiom" ? "blue" : "") + '"><svg><use href="#i-pen"/></svg></span>' +
+              '<span class="menu-item__body"><span class="menu-item__title">' + t.label + '</span><span class="menu-item__sub">' + t.sub + '</span></span>' +
+              '<span class="menu-item__chev"><svg><use href="#i-chev"/></svg></span></button>'
+            : '<div class="menu-item" style="opacity:.45"><span class="menu-item__icon blue"><svg><use href="#i-pen"/></svg></span><span class="menu-item__body"><span class="menu-item__title">' + t.label + '</span><span class="menu-item__sub">이 급수 범위에 자료가 부족합니다</span></span></div>'
+        ).join("") + "</div>";
+    },
+    mount(r, view) {
+      view.addEventListener("click", e => {
+        const b = e.target.closest("[data-quiz]");
+        if (b) HP.go("run?quiz=" + b.dataset.quiz);
+      });
+    }
+  };
 
   // ── 모의고사 시작 화면 ───────────────
   HP.routes.mock = {

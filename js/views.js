@@ -130,6 +130,7 @@
           '<div class="menu">' +
           menuItem("exam", "실제 기출문제", avail.length ? "제" + [...new Set(avail.map(e => e.round))].slice(0, 2).map(r => r + "회").join(" · ") + " 수록" : "이 급수는 기출 수록 준비 중", "exam-real", avail.length ? avail.length + "회" : "") +
           menuItem("mock", "실전 모의고사", "실제 출제 비중으로 푸는 예상문제", "mock") +
+          menuItem("list", "유형별 집중 퀴즈", "독음·훈음·반의어 등 10문항씩", "quiz") +
           menuItem("pen", "쓰기 시험", "훈음만 보고 백지에 직접 쓰기", "write-exam") +
           "</div>") +
         sec("돌아보기",
@@ -437,6 +438,7 @@
         '<div class="menu">' +
         menuItem("exam", "실제 기출문제", exams.length ? "제" + Math.max(...exams.map(e => e.round)) + "회까지 " + exams.length + "회분 수록" : "이 급수는 기출 자료 준비 중", "exam-real", exams.length + "회") +
         menuItem("mock", "실전 모의고사 (예상문제)", "실제 출제 비중·문항 수·시간 그대로", "mock") +
+        menuItem("list", "유형별 집중 퀴즈", "약한 유형만 골라 10문항", "quiz") +
         menuItem("pen", "쓰기 시험", "훈음·단어 빈칸 보고 백지에 쓰기", "write-exam") +
         "</div>" +
         '<div class="card" style="margin-top:16px"><div class="tiny muted" style="line-height:1.7">' +
@@ -577,6 +579,8 @@
         '<div class="card"><div class="tiny muted" style="margin-bottom:8px">기출문제</div>' +
         '<div class="small" style="line-height:1.8">한국어문회 공개 기출 제113·114회(8급·7급Ⅱ·7급·6급Ⅱ·6급·5급Ⅱ·5급)<br>대한검정회 공개 기출 제106회(6급)<br>' + HP.data.exams.length + '개 시험지 · ' + HP.data.exams.reduce((s, e) => s + e.total, 0).toLocaleString() + '문항<br><span class="tiny muted">기출문제의 저작권은 각 주관처(한국어문회·대한검정회)에 있으며, 개인 학습용으로만 수록했습니다.</span></div></div>' +
         '<div class="card"><div class="tiny muted" style="margin-bottom:8px">획순 자료</div><div class="small">hanzi-writer 오픈소스 획순 데이터(CDN)를 사용합니다. 자료가 없는 글자는 격자와 따라쓰기로 연습합니다.</div></div>' +
+        '<div class="card"><div class="tiny muted" style="margin-bottom:8px">홈 화면에 앱처럼 설치하기</div>' +
+        '<div class="small" style="line-height:1.8">아이폰·아이패드 <b>사파리</b>에서 이 페이지를 연 뒤 <b>공유 → 홈 화면에 추가</b>를 누르면 앱처럼 전체 화면으로 열립니다.<br>안드로이드 크롬은 오른쪽 위 ⋮ → <b>앱 설치</b>입니다. 설치하면 인터넷 없이도 열립니다.</div></div>' +
         '<button class="btn block ghost" id="reset" style="margin-top:14px;color:var(--red);border-color:rgba(181,56,47,.35)">학습 기록 초기화</button>' +
         '<p class="tiny muted" style="text-align:center;margin-top:18px">한자패스 v1.0 · 어문회·검정회 한자 시험대비</p>';
     },
