@@ -19,8 +19,9 @@
       '<span class="menu-item__chev"><svg><use href="#i-chev"/></svg></span></a>';
   }
   function sec(title, inner, more) {
-    return '<section class="sec"><div class="sec-head"><i></i><h2>' + title + '</h2><span class="line"></span>' +
-      (more ? '<span class="more">' + more + "</span>" : "") + "</div>" + inner + "</section>";
+    const head = title ? '<div class="sec-head"><i></i><h2>' + title + '</h2><span class="line"></span>' +
+      (more ? '<span class="more">' + more + "</span>" : "") + "</div>" : "";
+    return '<section class="sec">' + head + inner + "</section>";
   }
 
   function gradeCard() {
