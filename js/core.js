@@ -210,7 +210,8 @@
   HP.render = function () {
     const r = HP.parseHash();
     // 이전 화면 정리
-    if (HP._cleanup) { try { HP._cleanup(); } catch (e) {} HP._cleanup = null; }
+    if (HP._cleanups) { HP._cleanups.forEach(fn => { try { fn(); } catch (e) {} }); }
+    HP._cleanups = [];
     const view = document.getElementById("view");
     view.innerHTML = "";
     const route = HP.routes[r.name] || HP.routes.home;

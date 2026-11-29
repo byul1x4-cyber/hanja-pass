@@ -68,14 +68,14 @@
       const w = HP.pick(cx.words.filter(x => x.len >= 2));
       if (!w) return null;
       const wrongs = HP.uniq(HP.shuffle(cx.words).filter(x => x.hanja !== w.hanja).map(x => x.hanja)).slice(0, 3);
-      return mkMC('밑줄 친 말에 해당하는 한자어를 고르세요.<div style="margin-top:10px;font-size:17px">' + E(w.hangul) + "</div>", w.hanja, wrongs, { t: "word-mc", note: w.def });
+      return mkMC('다음 말을 한자로 바르게 쓴 것을 고르세요.<div style="margin-top:10px;font-size:17px;font-weight:700">' + E(w.hangul) + "</div>", w.hanja, wrongs, { t: "word-mc", note: w.hanja + "(" + w.hangul + ") — " + w.def });
     },
     meaningMC(cx) {
       const w = HP.pick(cx.words);
       if (!w) return null;
       const wrongs = HP.uniq(HP.shuffle(cx.words).filter(x => x.hangul !== w.hangul).map(x => x.hangul)).slice(0, 3).map(h => h);
       const opts = HP.shuffle([w.hangul, ...wrongs]).map((txt, i) => ({ s: SYMS[i], txt }));
-      return { t: "meaning-mc", mode: "mc", prompt: "다음 한자어의 뜻으로 알맞은 것은?" + '<span class="big-hanja">' + w.hanja + "</span>", opts, pick: opts.find(o => o.txt === w.hangul).s, a: w.hangul, note: w.def };
+      return { t: "meaning-mc", mode: "mc", prompt: "다음 한자어의 독음으로 알맞은 것은?" + '<span class="big-hanja">' + w.hanja + "</span>", opts, pick: opts.find(o => o.txt === w.hangul).s, a: w.hangul, note: w.hanja + " — " + w.def };
     },
     antonym(cx) {
       const pairs = (HP.data.pairs.antonyms || []).filter(p => cx.set.has(p[0]) && cx.set.has(p[1]));
@@ -420,7 +420,7 @@
       let pad = null;
       if (root.querySelector("#padHost")) {
         pad = HP.pad(root.querySelector("#padHost"));
-        HP._cleanup = () => pad.destroy();
+        HP._cleanups = HP._cleanups || []; HP._cleanups.push(() => pad.destroy());
         root.querySelector("#wUndo").addEventListener("click", () => pad.undo());
         root.querySelector("#wClear").addEventListener("click", () => pad.clear());
         root.querySelector("#wReveal").addEventListener("click", () => {
@@ -475,8 +475,9 @@
       render();
     }
 
+    function stripParen(s) { return s.replace(/\([^)]*\)/g, ""); }
     function matchAnswer(input, q) {
-      const a = HP.norm(q.a), b = HP.norm(input);
+      const a = HP.norm(stripParen(q.a || "")), b = HP.norm(stripParen(input));
       if (!a) return false;
       if (a === b) return true;
       const strip = s => s.replace(/[(),·.]/g, "");
@@ -519,6 +520,7 @@
 
     function finish() {
       if (done) return;
+      if (!document.body.contains(root)) return;
       done = true;
       if (timer) clearInterval(timer);
       const scored = qs.filter((q, k) => !q.skip);
@@ -573,7 +575,7 @@
         if (t) { t.textContent = HP.fmtTime(left); t.classList.toggle("warn", left <= 60); }
         if (left <= 0) { clearInterval(timer); HP.toast("시험 시간이 끝났습니다"); finish(); }
       }, 1000);
-      HP._cleanup = () => { if (timer) clearInterval(timer); };
+      HP._cleanups = HP._cleanups || []; HP._cleanups.push(() => { if (timer) clearInterval(timer); });
     }
 
     startTimer();
@@ -602,17 +604,20 @@
     render() {
       const g = HP.grade();
       const cx = scopeData();
+      const IC = { reading: ["i-sound", ""], hunum: ["i-book", "green"], hunumMC: ["i-search", "blue"], wordMC: ["i-list", "gold"],
+        antonym: ["i-chart", ""], synonym: ["i-card", "green"], homophone: ["i-sound", "blue"], definition: ["i-book", "gold"],
+        idiom: ["i-book", ""], yakja: ["i-write", "green"], radical: ["i-search", ""], strokes: ["i-chart", "blue"], writeword: ["i-pen", "gold"] };
       const avail = QUIZ_TYPES.map(([id, label, sub]) => {
         const q = G[id] ? G[id](cx) : null;
-        return { id, label, sub, ok: !!q };
+        return { id, label, sub, ok: !!q, ic: IC[id] || ["i-pen", ""] };
       });
       return '<div class="page-head"><h1>유형별 집중 퀴즈</h1><p>' + HP.org().name + " " + g.label + " · 10문항씩 바로 채점</p></div>" +
         '<div class="menu">' + avail.map(t =>
           t.ok
-            ? '<button class="menu-item" data-quiz="' + t.id + '"><span class="menu-item__icon ' + (t.id === "writeword" ? "gold" : t.id === "idiom" ? "blue" : "") + '"><svg><use href="#i-pen"/></svg></span>' +
+            ? '<button class="menu-item" data-quiz="' + t.id + '"><span class="menu-item__icon ' + t.ic[1] + '"><svg><use href="#' + t.ic[0] + '"/></svg></span>' +
               '<span class="menu-item__body"><span class="menu-item__title">' + t.label + '</span><span class="menu-item__sub">' + t.sub + '</span></span>' +
               '<span class="menu-item__chev"><svg><use href="#i-chev"/></svg></span></button>'
-            : '<div class="menu-item" style="opacity:.45"><span class="menu-item__icon blue"><svg><use href="#i-pen"/></svg></span><span class="menu-item__body"><span class="menu-item__title">' + t.label + '</span><span class="menu-item__sub">이 급수 범위에 자료가 부족합니다</span></span></div>'
+            : '<div class="menu-item" style="opacity:.45"><span class="menu-item__icon blue"><svg><use href="#' + t.ic[0] + '"/></svg></span><span class="menu-item__body"><span class="menu-item__title">' + t.label + '</span><span class="menu-item__sub">이 급수 범위에 자료가 부족합니다</span></span></div>'
         ).join("") + "</div>";
     },
     mount(r, view) {

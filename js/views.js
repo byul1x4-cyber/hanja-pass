@@ -424,7 +424,7 @@
       view.querySelector("#tUndo").addEventListener("click", () => pad.undo());
       view.querySelector("#tClear").addEventListener("click", () => pad.clear());
       load();
-      HP._cleanup = () => pad.destroy();
+      HP._cleanups = HP._cleanups || []; HP._cleanups.push(() => pad.destroy());
     }
   };
 
