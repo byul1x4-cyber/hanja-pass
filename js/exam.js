@@ -10,7 +10,7 @@
     antonym: "반의어", synonym: "유의어", homophone: "동음이의어", definition: "뜻풀이",
     idiom: "성어 완성", "write-word": "한자 쓰기", "hunum-mc": "훈음 고르기",
     "hun-mc": "훈 고르기", "eum-mc": "음 고르기", "meaning-mc": "한자 고르기",
-    "word-mc": "한자어 찾기", other: "기타", stroke-order: "필순", write: "쓰기"
+    "word-mc": "한자어 찾기", other: "기타", "stroke-order": "필순", write: "쓰기"
   };
   HP.TYPE_LABEL = TYPE_LABEL;
 
@@ -174,13 +174,9 @@
     }
     const real = HP.data.exams.find(e => e.org === "aw" && e.grade === g.id && e.round === 114);
     let base = null;
-    if (real) {
+    if (real && real.comp && real.comp.length) {
       const counts = {};
-      real.sections.forEach(s => {
-        if (s.type === "stroke-order") return;
-        const n = Math.max(0, Math.min(s.to, real.total) - s.from + 1);
-        counts[s.type] = (counts[s.type] || 0) + n;
-      });
+      real.comp.forEach(([t, n]) => { counts[t] = (counts[t] || 0) + n; });
       base = Object.entries(counts).map(([t, n]) => [t, n]);
     }
     if (!base || !base.length) base = FALLBACK_5.map(x => x.slice());
@@ -308,8 +304,8 @@
       };
     });
     return {
-      mode: "real", id, title: "제" + data.round + "회 " + data.grade + " 기출", round: data.round,
-      gradeLabel: data.grade, minutes: data.minutes, pass: data.pass, total: data.total,
+      mode: "real", id, title: "제" + data.round + "회 " + (meta.gradeLabel || data.grade) + " 기출", round: data.round,
+      gradeLabel: meta.gradeLabel || data.grade, minutes: data.minutes, pass: data.pass, total: data.total,
       questions: qs, source: data.source, date: data.date
     };
   };
@@ -325,7 +321,7 @@
     const state = { cfg, answers, qs };
 
     function header() {
-      return '<div class="exam-top"><span class="pill">' + E(cfg.gradeLabel) + " · " + E(cfg.title) + "</span>" +
+      return '<div class="exam-top"><button class="pill" id="btnList">☰ 목록</button><span class="pill">' + E(cfg.mode === "real" ? cfg.gradeLabel + " 기출 " + (cfg.round || "") + "회" : cfg.title) + "</span>" +
         (cfg.minutes ? '<span class="timer" id="timer">' + HP.fmtTime(left) + "</span>" : "<span class=\"timer\">연습</span>") + "</div>" +
         '<div class="qbar"><i id="qbar" style="width:0%"></i></div>';
     }
@@ -368,6 +364,8 @@
 
     function bind() {
       const q = qs[i];
+      const lb = root.querySelector("#btnList");
+      if (lb) lb.addEventListener("click", openList);
       const bar = root.querySelector("#qbar");
       root.querySelectorAll("[data-opt]").forEach(b => b.addEventListener("click", () => {
         if (answers[i]) return;
@@ -417,6 +415,24 @@
         });
       }
       if (q.skip) { answers[i] = answers[i] || { graded: true, correct: null, skip: true }; }
+    }
+
+    function openList() {
+      const cells = qs.map((qq, k) => {
+        const a = answers[k];
+        const cls = qq.skip ? "skip" : a && a.correct === true ? "ok" : a && a.correct === false ? "no" : (k === i ? "cur" : "");
+        return '<button class="qnum ' + cls + '" data-jump="' + k + '">' + (k + 1) + "</button>";
+      }).join("");
+      HP.sheet('<div class="sheet__title">문제 목록</div><div class="sheet__sub">' + n + "문항 · 눌러서 이동</div>" +
+        '<div class="qgrid">' + cells + "</div>" +
+        '<div class="row tiny muted" style="justify-content:center;gap:14px;margin-top:14px"><span>● 푼 문제</span><span style="color:var(--ok)">● 맞음</span><span style="color:var(--red)">● 틀림</span></div>', {
+        mount(sheet, close) {
+          sheet.addEventListener("click", e => {
+            const b = e.target.closest("[data-jump]"); if (!b) return;
+            i = parseInt(b.dataset.jump, 10); close(); render();
+          });
+        }
+      });
     }
 
     function submitText() {
@@ -498,6 +514,7 @@
       HP.save();
       const wrongList = qs.map((q, k) => ({ q, k, a: answers[k] })).filter(x => x.a && x.a.correct === false);
       root.innerHTML = header() +
+        '<div class="qbar" style="margin-top:-10px"><i style="width:100%"></i></div>' +
         '<div class="result"><div class="score">' + correct + '<small> / ' + totalScored + "</small></div>" +
         '<div class="verdict ' + (pass ? "pass" : "fail") + '">' + (pass ? "합격 기준 통과" : "합격 기준 미달") + "</div>" +
         '<div class="tiny muted" style="margin-top:8px">' + E(cfg.source || "") + (cfg.total && cfg.total !== totalScored ? " · 채점 " + totalScored + "문항(그림문항 제외)" : "") + "</div></div>" +
@@ -571,7 +588,7 @@
       const ws = HP.writeScope();
       if (!ws.length && HP.state.org === "aw") {
         return '<div class="page-head"><h1>쓰기 시험</h1><p>' + g.label + "</p></div>" +
-          '<div class="empty"><b>' + g.label + "은 쓰기 문제가 없습니다</b>한국어문회 8급·7급Ⅱ·7급은 읽기만 출제됩니다.<br>6급Ⅱ부터 쓰기 범위가 생깁니다.</div>' +
+          '<div class="empty"><b>' + g.label + "은 쓰기 문제가 없습니다</b>한국어문회 8급·7급Ⅱ·7급은 읽기만 출제됩니다.<br>6급Ⅱ부터 쓰기 범위가 생깁니다.</div>" +
           '<a class="btn block" href="#/mock">모의고사 풀기</a>';
       }
       return '<div class="page-head"><h1>쓰기 시험</h1><p>' + HP.org().name + " " + g.label + " · 백지에 직접 쓰기</p></div>" +

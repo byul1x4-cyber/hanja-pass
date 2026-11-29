@@ -365,7 +365,7 @@
       const start = r.params.c || null;
       return '<div class="page-head"><h1>쓰기 연습</h1><p id="wSub"></p></div>' +
         '<div class="seg" id="wMode" style="margin-bottom:12px"><button class="on" data-m="write">쓰기 출제 범위</button><button data-m="new">이번 급수 신출</button></div>' +
-        '<div class="writer"><div class="writer__stage"><div class="writer__grid"><i></i></div><div class="writer__guide"><span class="writer__ghost" id="wGhost">學</span></div><div id="wAnim" style="position:absolute;inset:0"></div><div id="wPad" style="position:absolute;inset:0"></div></div>' +
+        '<div class="writer"><div class="writer__stage"><div class="writer__grid"><i></i></div><div id="wAnim" class="dim" style="position:absolute;inset:0"></div><div id="wPad" style="position:absolute;inset:0"></div></div>' +
         '<div class="writer__nav"><button class="nav-btn" id="wPrev"><svg><use href="#i-chev"/></svg></button>' +
         '<div class="writer__info"><div class="ch" id="wChar">學</div><div class="hu" id="wHun">배울 학</div></div>' +
         '<button class="nav-btn next" id="wNext"><svg><use href="#i-chev"/></svg></button></div>' +
@@ -379,16 +379,16 @@
       if (idx < 0) idx = 0;
       const padHost = view.querySelector("#wPad");
       let pad = HP.pad(padHost, { onDraw: () => {} });
-      const ghost = view.querySelector("#wGhost"), chEl = view.querySelector("#wChar"), hunEl = view.querySelector("#wHun");
+      const chEl = view.querySelector("#wChar"), hunEl = view.querySelector("#wHun");
       const anim = view.querySelector("#wAnim");
       let player = null, showGhost = true, speed = 1;
       const speeds = [1, 1.6, 0.6];
 
       function load() {
         const c = list[idx];
-        if (!c) { chEl.textContent = "—"; hunEl.textContent = "이 범위에 글자가 없습니다"; ghost.textContent = ""; return; }
+        if (!c) { chEl.textContent = "—"; hunEl.textContent = "이 범위에 글자가 없습니다"; return; }
         chEl.textContent = c.c; hunEl.textContent = c.h + " " + c.e;
-        ghost.textContent = c.c; ghost.style.opacity = showGhost ? 1 : 0;
+        anim.classList.toggle("dim", showGhost);
         pad.clear();
         anim.innerHTML = "";
         player = HP.strokePlayer(anim, c.c, { size: Math.min(window.innerWidth * 0.86, 340), fontSize: 200, showOutline: false, speed: speed });
@@ -404,9 +404,14 @@
       });
       view.querySelector("#wPrev").addEventListener("click", () => { idx = (idx - 1 + list.length) % list.length; load(); });
       view.querySelector("#wNext").addEventListener("click", () => { idx = (idx + 1) % list.length; load(); });
-      view.querySelector("#tPlay").addEventListener("click", () => player && player.play());
+      view.querySelector("#tPlay").addEventListener("click", () => {
+        if (!player) return;
+        anim.classList.remove("dim");
+        player.play();
+        setTimeout(() => { if (showGhost) anim.classList.add("dim"); }, 2600);
+      });
       view.querySelector("#tGhost").addEventListener("click", function () {
-        showGhost = !showGhost; ghost.style.opacity = showGhost ? 1 : 0; this.classList.toggle("on", showGhost);
+        showGhost = !showGhost; anim.classList.toggle("dim", showGhost); this.classList.toggle("on", showGhost);
       });
       view.querySelector("#tGhost").classList.add("on");
       view.querySelector("#tSpeed").addEventListener("click", function () {

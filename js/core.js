@@ -55,15 +55,22 @@
     ]);
     aw.chars = aw.chars.map(a => ({ c: a[0], l: a[1], h: a[2], e: a[3], r: a[4], s: a[5], alt: a[6] || [] }));
     gj.chars = gj.chars.map(a => ({ c: a[0], l: a[1], h: a[2], e: a[3], r: a[4], s: a[5], alt: a[6] || [] }));
+    aw.cls = ""; gj.cls = "gj";
     aw.byChar = new Map(aw.chars.map(x => [x.c, x]));
     gj.byChar = new Map(gj.chars.map(x => [x.c, x]));
     HP.data.aw = aw; HP.data.gj = gj;
     HP.data.words = words.map(w => ({ hangul: w[0], hanja: w[1], def: w[2], len: w[1].length }));
+    HP.data.charWords = new Map();
     HP.data.words.forEach(w => {
       if (!HP.data.wordByHanja.has(w.hanja)) HP.data.wordByHanja.set(w.hanja, []);
       HP.data.wordByHanja.get(w.hanja).push(w);
       if (!HP.data.wordByHangul.has(w.hangul)) HP.data.wordByHangul.set(w.hangul, []);
       HP.data.wordByHangul.get(w.hangul).push(w);
+      for (const ch of w.hanja) {
+        if (!HP.data.charWords.has(ch)) HP.data.charWords.set(ch, []);
+        const arr = HP.data.charWords.get(ch);
+        if (arr.length < 8 && !arr.some(x => x.hanja === w.hanja)) arr.push(w);
+      }
     });
     HP.data.exams = exams;
     HP.data.pairs = pairs;
@@ -101,7 +108,8 @@
   HP.writeScope = function (gid) {
     const org = HP.org();
     const g = HP.grade(gid);
-    const wl = HP.state.org === "aw" ? HP.WRITE_LVL[g.id] : 99;
+    const idx = HP.grades().findIndex(x => x[0] === g.id);
+    const wl = HP.state.org === "aw" ? HP.WRITE_LVL[g.id] : idx;
     if (wl < 0) return [];
     return org.chars.filter(c => c.l <= wl);
   };
@@ -126,7 +134,7 @@
   };
 
   HP.wordsForChar = function (ch) {
-    return (HP.data.wordByHanja.get(ch) || []).slice(0, 6);
+    return (HP.data.charWords.get(ch) || []).slice(0, 8);
   };
 
   // ── 유틸 ─────────────────────────────
