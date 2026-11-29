@@ -262,6 +262,27 @@ canvas{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch
 .list-tools__sel select{border:0;background:transparent;font-size:13px;font-weight:800;color:var(--ink);padding:2px 2px;-webkit-appearance:none;appearance:none;text-align:center}
 .list-tools__sel select:focus{outline:none}
 
+/* 학습 통계: 도넛 진도 + 상태 카드 */
+.prog-card{position:relative;overflow:hidden;border-radius:22px;padding:16px 16px 13px;text-align:center;
+  background:linear-gradient(160deg,#f7dedb 0%,#f2cfcb 55%,#eec7c2 100%);
+  border:1px solid rgba(181,56,47,.12);box-shadow:0 14px 30px -24px rgba(181,56,47,.8)}
+.donut{position:relative;width:min(44vw,178px);aspect-ratio:1/1;margin:2px auto 4px}
+.donut svg{width:100%;height:100%;display:block}
+.donut__bg{fill:none;stroke:rgba(255,255,255,.75);stroke-width:11}
+.donut__fg{fill:none;stroke:#b5382f;stroke-width:11;stroke-linecap:round}
+.donut__txt{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.donut__txt b{font-size:clamp(22px,7.2vw,28px);font-weight:800;color:#b5382f;letter-spacing:-.02em}
+.donut__txt span{font-size:13px;font-weight:700;color:#8a5a54}
+.prog-card__foot{font-size:14px;font-weight:800;color:#4a3f3c;margin-top:2px}
+.stat-card{padding:16px 16px 12px}
+.stat-card__t{font-weight:800;font-size:15.5px;margin-bottom:10px}
+.pbar{margin-bottom:12px}
+.pbar:last-child{margin-bottom:2px}
+.pbar__top{display:flex;justify-content:space-between;align-items:baseline;font-size:13.5px;color:var(--ink-2);font-weight:700;margin-bottom:5px}
+.pbar__top b{font-size:14.5px;font-weight:800}
+.pbar__track{display:block;height:8px;border-radius:99px;background:rgba(90,72,44,.1);overflow:hidden}
+.pbar__track i{display:block;height:100%;border-radius:99px;transition:width .3s}
+
 /* ── 검색 ─────────────────────────────── */
 .searchbar{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:11px 13px}
 .searchbar svg{width:19px;height:19px;color:var(--ink-3)}

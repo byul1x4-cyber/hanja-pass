@@ -979,26 +979,53 @@
     title: "학습 통계",
     render() {
       const sc = HP.scope(), g = HP.grade();
-      const known = sc.chars.filter(c => HP.state.known[c.c]).length;
-      const unknown = sc.chars.filter(c => HP.state.unknown[c.c]).length;
-      const pct = sc.chars.length ? Math.round(known / sc.chars.length * 100) : 0;
+      const total = sc.chars.length || 1;
+      const st = HP.countStates(sc.chars);
+      const learned = st.known + st.confused + st.unknown;
+      const unseen = st.unseen;
+      const pct = Math.round(learned / total * 1000) / 10;          // 26.0%
+      const learnPct = Math.round(learned / total * 100);
+      const unseenPct = 100 - learnPct;
       const att = HP.state.attempts;
       const totQ = att.reduce((s, a) => s + a.scored, 0), totC = att.reduce((s, a) => s + a.correct, 0);
       const rate = totQ ? Math.round(totC / totQ * 100) : 0;
+      const wrongCount = Object.keys(HP.state.wrong || {}).filter(k => k.indexOf("c:") === 0).length;
       const byType = {};
       att.forEach(a => (a.types || []).forEach(t => {
         byType[t.t] = byType[t.t] || { c: 0, n: 0 }; byType[t.t].c += t.c; byType[t.t].n += t.n;
       }));
       const typeRows = Object.entries(byType).sort((a, b) => (a[1].c / a[1].n) - (b[1].c / b[1].n)).slice(0, 6);
       const TN = { reading: "독음", hunum: "훈음", "hunum-mc": "훈음 고르기", "hun-mc": "훈 고르기", "eum-mc": "음 고르기", "meaning-mc": "한자 고르기", "word-mc": "한자어 찾기", antonym: "반의어", synonym: "유의어", homophone: "동음이의어", definition: "뜻풀이", idiom: "성어", yakja: "약자", write: "쓰기" };
+      const C = 2 * Math.PI * 52;
+      const dash = (C * pct / 100).toFixed(1);
+      const bar = (label, n, p, color) => '<div class="pbar"><div class="pbar__top"><span>' + label + "</span><b style=\"color:" + color + "\">" + n.toLocaleString() + "</b></div>" +
+        '<span class="pbar__track"><i style="width:' + Math.max(n > 0 ? 2 : 0, p) + "%;background:" + color + '"></i></span></div>';
       return '<div class="page-head"><h1>학습 통계</h1><p>' + HP.org().name + " " + g.label + " 기준</p></div>" +
-        '<div class="stat-grid"><div class="stat"><div class="k">진도</div><div class="v">' + pct + '<small>%</small></div></div>' +
-        '<div class="stat"><div class="k">외운 글자</div><div class="v">' + known.toLocaleString() + '<small>자</small></div></div>' +
-        '<div class="stat"><div class="k">정답률</div><div class="v">' + rate + '<small>%</small></div></div>' +
-        '<div class="stat"><div class="k">응시</div><div class="v">' + att.length + '<small>회</small></div></div></div>' +
-        '<div class="card" style="margin-top:14px"><div class="tiny muted" style="margin-bottom:8px">배정한자 진도</div>' +
-        '<div class="bars"><div class="row"><span class="k">외움</span><span class="track"><i style="width:' + pct + '%"></i></span><span class="v">' + pct + '%</span></div>' +
-        '<div class="row"><span class="k">모르는 글자</span><span class="track"><i style="width:' + (sc.chars.length ? Math.round(unknown / sc.chars.length * 100) : 0) + '%;background:#c9b79a"></i></span><span class="v">' + unknown + '</span></div></div></div>' +
+        // ① 전체 진도 도넛
+        '<div class="prog-card">' +
+        '<div class="donut"><svg viewBox="0 0 120 120" aria-hidden="true">' +
+        '<circle class="donut__bg" cx="60" cy="60" r="52"/>' +
+        '<circle class="donut__fg" cx="60" cy="60" r="52" stroke-dasharray="' + dash + " " + C.toFixed(1) + '" transform="rotate(-90 60 60)"/>' +
+        "</svg><div class=\"donut__txt\"><b>" + pct.toFixed(1) + '%</b><span>전체 진도</span></div></div>' +
+        '<div class="prog-card__foot">' + learned.toLocaleString() + " / " + sc.chars.length.toLocaleString() + "자 학습</div>" +
+        "</div>" +
+        // ② 학습 진척도
+        '<div class="card stat-card"><div class="stat-card__t">학습 진척도</div>' +
+        bar("전체 한자", sc.chars.length, 100, "#5b5850") +
+        bar("학습 완료", learned, learnPct, "#3f8b5a") +
+        bar("미학습", unseen, unseenPct, "#a9a49a") +
+        "</div>" +
+        // ③ 내 한자 상태
+        '<div class="card stat-card"><div class="stat-card__t">내 한자 상태</div>' +
+        bar("모르는 글자", st.unknown, Math.round(st.unknown / total * 100), "#c0392f") +
+        bar("헷갈리는 글자", st.confused, Math.round(st.confused / total * 100), "#c99a2e") +
+        bar("아는 글자", st.known, Math.round(st.known / total * 100), "#3f8b5a") +
+        "</div>" +
+        // 시험 기록 요약
+        '<div class="stat-grid" style="margin-top:14px"><div class="stat"><div class="k">정답률</div><div class="v">' + rate + '<small>%</small></div></div>' +
+        '<div class="stat"><div class="k">응시</div><div class="v">' + att.length + '<small>회</small></div></div>' +
+        '<div class="stat"><div class="k">오답</div><div class="v">' + wrongCount + '<small>자</small></div></div>' +
+        '<div class="stat"><div class="k">아는 글자</div><div class="v">' + st.known.toLocaleString() + '<small>자</small></div></div></div>' +
         (typeRows.length ? '<div class="card"><div class="tiny muted" style="margin-bottom:8px">유형별 정답률 (취약한 순)</div><div class="bars">' +
           typeRows.map(([k, v]) => '<div class="row"><span class="k">' + (TN[k] || k) + '</span><span class="track"><i style="width:' + Math.round(v.c / v.n * 100) + '%"></i></span><span class="v">' + Math.round(v.c / v.n * 100) + "%</span></div>").join("") + "</div></div>" : "") +
         (att.length ? '<div class="card"><div class="tiny muted" style="margin-bottom:6px">최근 응시</div>' + att.slice(-6).reverse().map(a =>
