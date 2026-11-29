@@ -38,11 +38,11 @@ GJ_GRADES = [
     ("4", "4급", 600, 200, 50, 35, 40),
     ("J3", "준3급", 800, 200, 50, 35, 40),
     ("3", "3급", 1000, 200, 50, 35, 40),
-    ("J2", "준2급", 1500, None, 100, 70, 60),
-    ("2", "2급", 2000, None, 100, 70, 60),
-    ("J1", "준1급", 2500, None, 150, 105, 90),
-    ("1", "1급", 3500, None, 150, 105, 90),
-    ("S", "사범", 5000, None, 150, 105, 90),
+    ("J2", "준2급", 1500, 500, 100, 70, 60),
+    ("2", "2급", 2000, 500, 100, 70, 60),
+    ("J1", "준1급", 2500, 500, 150, 105, 90),
+    ("1", "1급", 3500, 1000, 150, 105, 90),
+    ("S", "사범", 5000, 1500, 150, 105, 90),
 ]
 
 
@@ -115,7 +115,11 @@ def main():
     for name, d in (("aw", aw), ("gj", gj)):
         for g in d["grades"]:
             gid, read = g[0], g[2]
-            idx = d["levels"].index(next(x[1] for x in d["grades"] if x[0] == gid))
+            lab = next(x[1] for x in d["grades"] if x[0] == gid)
+            if lab not in d["levels"]:
+                print(f"  {name} {gid}: 배정한자 목록 없음")
+                continue
+            idx = d["levels"].index(lab)
             scope = {c[0] for c in d["chars"] if c[1] <= idx}
             n = sum(1 for w in wl if all(ch in scope for ch in w[1]) and len(w[1]) >= 2)
             print(f"  {name} {gid}: scope {len(scope)} chars, words {n}")

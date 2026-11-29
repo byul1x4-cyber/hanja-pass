@@ -256,6 +256,7 @@ input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
 .sheet-backdrop.on{opacity:1}
 .sheet{
   position:fixed;left:0;right:0;bottom:0;z-index:81;max-height:92vh;overflow:auto;
+  max-width:760px;margin:0 auto;
   background:var(--paper-2);border-radius:26px 26px 0 0;padding:8px 18px calc(22px + env(safe-area-inset-bottom));
   transform:translateY(102%);transition:transform .26s cubic-bezier(.2,.8,.2,1);
   box-shadow:0 -20px 50px -30px rgba(0,0,0,.6);
