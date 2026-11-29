@@ -189,14 +189,46 @@
         '<button class="pill ' + (filter === "known" ? "on" : "") + '" data-f="known">외운 글자</button>' +
         '<button class="pill ' + (filter === "wrong" ? "on" : "") + '" data-f="wrong">틀린 글자</button>' +
         "</div>" +
-        '<div class="searchbar" style="margin-bottom:12px"><svg><use href="#i-search"/></svg><input id="q" placeholder="한자·훈·음으로 바로 찾기" inputmode="search"></div>' +
+        '<div class="searchbar" style="margin-bottom:10px"><svg><use href="#i-search"/></svg><input id="q" placeholder="한자·훈·음으로 바로 찾기" inputmode="search"></div>' +
+        '<div class="list-tools">' +
+        '<label class="list-tools__sel"><span>표시</span><select id="dispSel">' +
+        '<option value="hunum">훈음</option><option value="eum">음만</option><option value="garim">가림</option>' +
+        '</select></label>' +
+        '<label class="list-tools__sel"><span>정렬</span><select id="sortSel">' +
+        '<option value="ganada">가나다순</option><option value="stroke">획순</option>' +
+        '<option value="hi">학습도 높은순</option><option value="lo">학습도 낮은순</option>' +
+        '</select></label>' +
+        '</div>' +
         '<div class="hgrid" id="grid"></div>' +
         '<div style="height:20px"></div>';
     },
     mount(r, view) {
       let filter = r.params.f || "all";
       const grid = view.querySelector("#grid"), count = view.querySelector("#listCount");
-      let list = [];
+      let list = [], shown = 0;
+      const prefs = HP.state.listPrefs = HP.state.listPrefs || { sort: "ganada", disp: "hunum" };
+      let disp = prefs.disp || "hunum";
+      if (disp === "hanja") disp = "garim";          // 예전 값 호환
+      if (disp === "tteut") disp = "hunum";
+      const RANK_HI = { known: 0, confused: 1, unseen: 2, unknown: 3 };
+      const sortList = arr => {
+        const a = arr.slice();
+        if (prefs.sort === "stroke") a.sort((x, y) => (x.s || 0) - (y.s || 0) || String(x.e).localeCompare(String(y.e), "ko"));
+        else if (prefs.sort === "hi") a.sort((x, y) => RANK_HI[HP.charState(x.c)] - RANK_HI[HP.charState(y.c)]);
+        else if (prefs.sort === "lo") a.sort((x, y) => RANK_HI[HP.charState(y.c)] - RANK_HI[HP.charState(x.c)]);
+        else a.sort((x, y) => String(x.e).localeCompare(String(y.e), "ko") || String(x.h).localeCompare(String(y.h), "ko"));
+        return a;
+      };
+      const PAGE = 1000;
+      const moreBtnHTML = () => shown < list.length
+        ? '<button class="btn ghost block" id="moreBtn" style="grid-column:1/-1;margin-top:10px">더 보기 (남은 ' + (list.length - shown).toLocaleString() + "자)</button>"
+        : "";
+      const paintList = () => {
+        const slice = list.slice(shown, shown + PAGE);
+        grid.insertAdjacentHTML("beforeend", slice.map(cell).join(""));
+        shown += slice.length;
+        grid.insertAdjacentHTML("beforeend", moreBtnHTML());
+      };
       const renderList = () => {
         const sc = HP.scope();
         const w = new Set(HP.writeScope().map(c => c.c));
@@ -205,12 +237,25 @@
         else if (filter === "known") list = sc.chars.filter(c => HP.state.known[c.c]);
         else if (filter === "wrong") list = sc.chars.filter(c => HP.state.wrong["c:" + c.c]);
         else list = sc.chars;
+        list = sortList(list);
         count.textContent = list.length.toLocaleString() + "자" + (filter === "write" ? " · " + HP.grade().label + " 쓰기 출제 범위" : "");
-        grid.innerHTML = list.slice(0, 400).map(cell).join("") +
-          (list.length > 400 ? '<div class="empty" style="grid-column:1/-1">' + (list.length - 400).toLocaleString() + "자가 더 있습니다 · 검색으로 좁혀 보세요</div>" : "");
+        grid.innerHTML = "";
+        shown = 0;
+        paintList();
       };
-      const cell = c => '<button class="hcell ' + (HP.state.known[c.c] ? "known " : "") + (HP.state.wrong["c:" + c.c] ? "wrong " : "") + (HP.state.marks[c.c] ? "bookmark" : "") + '" data-c="' + c.c + '"><b>' + c.c + "</b><span>" + E(c.h) + " " + E(c.e) + "</span></button>";
+      const cell = c => {
+        const st = HP.charState(c.c);
+        const hide = disp === "garim" || disp === "hanja";
+        const sub = hide ? ""
+          : disp === "eum" ? E(c.e)
+          : E(c.h) + " " + E(c.e);
+        return '<button class="hcell ' + st + " " + (HP.state.wrong["c:" + c.c] ? "wrong " : "") + (HP.state.marks[c.c] ? "bookmark" : "") +
+          '" data-c="' + c.c + '"><b>' + c.c + "</b>" + (sub ? "<span>" + sub + "</span>" : "") + "</button>";
+      };
       renderList();
+      const dispSel = view.querySelector("#dispSel"), sortSel = view.querySelector("#sortSel");
+      if (dispSel) { dispSel.value = disp; dispSel.addEventListener("change", () => { disp = dispSel.value; prefs.disp = disp; HP.save(); renderList(); }); }
+      if (sortSel) { sortSel.value = prefs.sort || "ganada"; sortSel.addEventListener("change", () => { prefs.sort = sortSel.value; HP.save(); renderList(); }); }
       view.querySelector("#filters").addEventListener("click", e => {
         const b = e.target.closest("[data-f]"); if (!b) return;
         filter = b.dataset.f;
@@ -219,6 +264,11 @@
         renderList();
       });
       grid.addEventListener("click", e => {
+        if (e.target.closest("#moreBtn")) { 
+          const mb = grid.querySelector("#moreBtn"); if (mb) mb.remove();
+          paintList(); 
+          return; 
+        }
         const b = e.target.closest("[data-c]"); if (b) HP.openDetail(b.dataset.c);
       });
       const q = view.querySelector("#q");
@@ -226,7 +276,7 @@
         const s = HP.norm(q.value);
         if (!s) { renderList(); return; }
         const all = HP.org().chars;
-        const res = all.filter(c => c.c === s || c.c.includes(s) || HP.norm(c.h).includes(s) || HP.norm(c.e).includes(s) || (c.r && c.r === s)).slice(0, 120);
+        const res = all.filter(c => c.c === s || c.c.includes(s) || HP.norm(c.h).includes(s) || HP.norm(c.e).includes(s) || (c.r && c.r === s)).slice(0, 1000);
         count.textContent = '"' + q.value + '" 검색 ' + res.length + "자";
         grid.innerHTML = res.map(cell).join("") || '<div class="empty" style="grid-column:1/-1">검색 결과가 없습니다</div>';
       });

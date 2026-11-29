@@ -243,11 +243,24 @@ canvas{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch
 .hcell:active{background:#fff9ee}
 .hcell b{display:block;font-family:var(--serif);font-size:30px;font-weight:600;line-height:1.15}
 .hcell span{display:block;font-size:10.5px;color:var(--ink-3);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.hcell.known{border-color:rgba(47,125,84,.35);background:#f2f9f2}
+.hcell.known{border-color:rgba(47,125,84,.35);background:#eef8ef}
 .hcell.known b{color:#2f7d54}
+/* 학습 상태별 타일 색: 알아요(초록)·헷갈려요(노랑)·몰라요(분홍)·미학습(흰색) */
+.hcell.confused{border-color:rgba(185,138,47,.42);background:#fdf6e3}
+.hcell.confused b{color:#8a6a1f}
+.hcell.unknown{border-color:rgba(181,56,47,.34);background:#fdeeec}
+.hcell.unknown b{color:#b5382f}
+.hcell.unseen{background:var(--card)}
 .hcell.wrong{border-color:rgba(181,56,47,.3);background:#fdf1ef}
 .hcell.bookmark{box-shadow:inset 0 0 0 2px rgba(185,138,47,.45)}
 .hcell .dot{position:absolute}
+
+/* 목록 정렬·표시 */
+.list-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px}
+.list-tools__sel{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:6px 8px;font-size:12.5px;color:var(--ink-2);font-weight:700}
+.list-tools__sel span{color:var(--ink-3);font-weight:700}
+.list-tools__sel select{border:0;background:transparent;font-size:13px;font-weight:800;color:var(--ink);padding:2px 2px;-webkit-appearance:none;appearance:none;text-align:center}
+.list-tools__sel select:focus{outline:none}
 
 /* ── 검색 ─────────────────────────────── */
 .searchbar{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:11px 13px}
