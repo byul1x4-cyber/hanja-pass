@@ -3,6 +3,7 @@
   "use strict";
   const HP = (window.HP = window.HP || {});
   const KEY = "hanjaPass.v1";
+  HP.BUILD = "20261129d";
 
   HP.ORG = {
     aw: { id: "aw", name: "한국어문회", exam: "전국한자능력검정시험", cls: "", data: "data/aw.json" },
@@ -39,7 +40,8 @@
   HP.ready = false;
 
   function fetchJSON(url) {
-    return fetch(url, { cache: "force-cache" }).then(r => {
+    const u = url + (url.indexOf("?") >= 0 ? "&" : "?") + "v=" + HP.BUILD;
+    return fetch(u).then(r => {
       if (!r.ok) throw new Error(url + " " + r.status);
       return r.json();
     });

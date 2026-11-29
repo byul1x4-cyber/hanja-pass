@@ -297,7 +297,7 @@
   HP.loadExam = async function (id) {
     HP._examCache = HP._examCache || {};
     if (!HP._examCache[id]) {
-      const res = await fetch("data/exams/" + id + ".json");
+      const res = await fetch("data/exams/" + id + ".json?v=" + HP.BUILD);
       if (!res.ok) throw new Error("기출 자료 " + res.status);
       HP._examCache[id] = await res.json();
     }
