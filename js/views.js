@@ -63,7 +63,7 @@
         return '<button data-org="' + org + '" data-gid="' + pg.id + '" class="' + (on ? "on" : "") + '">' +
           '<span class="badge ' + (org === "gj" ? "gj" : "") + '">' + pg.label + "</span>" +
           '<span><span class="t">' + pg.label + "</span><span class=\"s\">총 " + Number(pg.read || 0).toLocaleString() + "자 · 신출 " + Number(pg.newChars || 0).toLocaleString() + "자" +
-          (pg.write ? " · 쓰기 " + Number(pg.write).toLocaleString() + "자" : "") + "</span></span>" +
+          (org === "aw" && pg.write ? " · 쓰기 " + Number(pg.write).toLocaleString() + "자" : "") + "</span></span>" +
           (available ? '<span class="check"><svg><use href="#i-check"/></svg></span>' : '<span class="soon">자료 준비 중</span>') +
           "</button>";
       }).join("");
