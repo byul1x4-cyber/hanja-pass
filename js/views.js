@@ -560,7 +560,7 @@
       HP.openCharPicker({
         base,
         note: HP.org().name + " " + HP.grade().label + " 읽기 범위 " + base.length.toLocaleString() + "자",
-        onCancel: () => HP.go("learn"),
+        onCancel: () => HP.go("home"),
         onStart: list => startFlash(host, list)
       });
     }
@@ -568,7 +568,7 @@
 
   function startFlash(host, list, opts) {
     opts = opts || {};
-    const exitFlash = () => { if (opts.onExit) opts.onExit(); else HP.go("learn"); };
+    const exitFlash = () => { if (opts.onExit) opts.onExit(); else HP.go("home"); };
     const cards = HP.shuffle(list);
     let i = 0, flipped = false, timer = null, auto = false, dead = false;
     const tally = { known: 0, confused: 0, unknown: 0 };
@@ -709,7 +709,7 @@
       HP.openCharPicker({
         base,
         note: (ws.length ? "쓰기 출제 범위 " + base.length.toLocaleString() + "자" : "이 급수는 쓰기 문제가 없어 신출한자 " + base.length.toLocaleString() + "자") + "에서 고릅니다",
-        onCancel: () => HP.go("learn"),
+        onCancel: () => HP.go("home"),
         onStart: list => startWrite(host, list, 0)
       });
     }
@@ -717,7 +717,7 @@
 
   function startWrite(host, list, startIdx, opts) {
     opts = opts || {};
-    const exitWrite = () => { if (opts.onExit) opts.onExit(); else HP.go("learn"); };
+    const exitWrite = () => { if (opts.onExit) opts.onExit(); else HP.go("home"); };
     let i = Math.max(0, startIdx || 0), modeIdx = 0, guide = null, pad = null, dead = false;
     const MODES = ["num", "plain", "none"];
     const MLABEL = ["획+획순 표시", "획만 표시", "미표시"];

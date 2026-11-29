@@ -3,7 +3,7 @@
   "use strict";
   const HP = (window.HP = window.HP || {});
   const KEY = "hanjaPass.v1";
-  HP.BUILD = "20261129h";
+  HP.BUILD = "20261129i";
 
   HP.ORG = {
     aw: { id: "aw", name: "한국어문회", exam: "전국한자능력검정시험", cls: "", data: "data/aw.json" },
@@ -415,6 +415,8 @@
 
   HP.render = function () {
     const r = HP.parseHash();
+    // 자유학습 화면 하나로 통합: 예전 분리 화면 주소는 메인으로 보냄
+    if (["learn", "exam", "records"].indexOf(r.name) >= 0) { HP.go("home", true); return; }
     // 이전 화면 정리
     if (HP._cleanups) { HP._cleanups.forEach(fn => { try { fn(); } catch (e) {} }); }
     HP._cleanups = [];
