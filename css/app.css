@@ -490,3 +490,5 @@ input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
 /* 결과·복습 문항 표시 */
 .review-item .q .big-hanja{display:block;font-family:var(--serif);font-size:26px;margin:4px 0 2px}
 .review-item .q .tiny{display:block}
+
+.hl{text-decoration:underline;text-decoration-thickness:2px;text-decoration-color:var(--red);text-underline-offset:4px;font-weight:700}

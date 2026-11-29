@@ -3,7 +3,7 @@
   "use strict";
   const HP = window.HP;
   const E = HP.esc;
-  const SYMS = ["①", "②", "③", "④", "⑤", "⑥"];
+  const SYMS = ["①","②","③","④","⑤","⑥","⑦","⑧","⑨","⑩","⑪","⑫"];
 
   const TYPE_LABEL = {
     reading: "독음", hunum: "훈음", hunum2hanja: "훈음→한자", yakja: "약자",
@@ -290,14 +290,25 @@
     const data = HP._examCache && HP._examCache[id];
     if (!data) return null;
     const qs = data.questions.map(q => {
-      const opts = q.opts ? Object.keys(q.opts).sort((a, b) => SYMS.indexOf(a) - SYMS.indexOf(b)).map(s => ({ s, txt: q.opts[s] })) : null;
+      const symIdx = ch => { const k = SYMS.indexOf(ch); return k < 0 ? 99 : k; };
+      const opts = q.opts ? Object.keys(q.opts).sort((a, b) => symIdx(a) - symIdx(b)).map(s => ({ s, txt: q.opts[s] })) : null;
       let mode = "text";
       if (q.pick && opts) mode = "mc";
       else if (/[\u4e00-\u9fff]/.test(q.a || "") && q.t !== "reading") mode = "write";
       const sec = (data.sections || []).find(s => q.n >= s.from && q.n <= s.to);
       let instr = sec ? String(sec.desc || "").split("<보기>")[0].trim() : "";
       instr = instr.replace(/\s+/g, " ");
-      const prompt = (instr ? '<div class="tiny muted" style="margin-bottom:8px;line-height:1.45">' + HP.esc(instr) + "</div>" : "") + (q.q || "");
+      let body = q.q || "";
+      if (q.t === "write-word" && q.a) {
+        const reading = [...q.a].map(ch => {
+          const rec = HP.data.aw.byChar.get(ch) || HP.data.gj.byChar.get(ch);
+          return rec ? rec.e : "";
+        }).join("");
+        if (reading && body.indexOf(reading) >= 0) {
+          body = body.replace(reading, '<u class="hl">' + reading + "</u>");
+        }
+      }
+      const prompt = (instr ? '<div class="tiny muted" style="margin-bottom:8px;line-height:1.45">' + HP.esc(instr) + "</div>" : "") + body;
       return {
         t: q.t, mode, prompt, a: q.a, pick: q.pick, opts, skip: !!q.skip,
         note: q.t === "hunum" ? "정답: " + q.a : ""
@@ -373,7 +384,6 @@
         answers[i] = { pick, graded: true, correct: pick === q.pick };
         if (answers[i].correct === false) recordWrong(q, pick);
         render();
-        setTimeout(() => { if (i < n - 1) { i++; render(); } }, 520);
       }));
       const inp = root.querySelector("#ansInput");
       if (inp) {
@@ -407,7 +417,6 @@
                     answers[i] = { graded: true, correct: ok, revealed: true, self: true };
                     if (!ok) recordWrong(q, "직접 씀");
                     close(); render();
-                    setTimeout(() => { if (i < n - 1) { i++; render(); } }, 420);
                   });
                 }
               });
@@ -444,7 +453,6 @@
       answers[i] = { text: val, graded: true, correct: ok };
       if (!ok) recordWrong(q, val);
       render();
-      setTimeout(() => { if (i < n - 1) { i++; render(); } }, 560);
     }
 
     function matchAnswer(input, q) {

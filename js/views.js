@@ -25,7 +25,8 @@
 
   function gradeCard() {
     const g = HP.grade(), org = HP.org();
-    const writeTxt = g.write ? "쓰기 <b>" + g.write.toLocaleString() + "</b>자" : "쓰기 없음";
+    const isGj = HP.state.org === "gj";
+    const writeTxt = isGj ? "총 <b>" + g.total + "</b>문항" : (g.write ? "쓰기 <b>" + g.write.toLocaleString() + "</b>자" : "쓰기 없음");
     return '<div class="gradecard ' + org.cls + '">' +
       '<div class="gradecard__org">' + org.name + " · " + org.exam + "</div>" +
       '<div class="gradecard__row"><div class="gradecard__grade">' + g.label + "</div>" +
@@ -33,6 +34,7 @@
       '<div class="gradecard__stats">' +
       '<span class="chip">총 <b>' + g.read.toLocaleString() + "</b>자</span>" +
       '<span class="chip write">' + writeTxt + "</span>" +
+      (isGj ? "" : "") +
       '<span class="chip">신출 <b>' + g.newChars.toLocaleString() + "</b>자</span>" +
       "</div></div>";
   }
