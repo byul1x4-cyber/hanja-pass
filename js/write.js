@@ -34,7 +34,7 @@
       el.innerHTML = "";
       const size = opts.size || el.clientWidth || 180;
       const writer = HanziWriter.create(el, char, {
-        width: size, height: size, padding: 6,
+        width: size, height: size, padding: 12,
         strokeColor: "#2a2620", radicalColor: "#b5382f",
         outlineColor: "rgba(160,130,80,.35)",
         showOutline: opts.showOutline !== false,
