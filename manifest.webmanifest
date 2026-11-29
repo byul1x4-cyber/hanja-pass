@@ -1,0 +1,17 @@
+{
+  "name": "한자패스 · 어문회·검정회 한자 시험대비",
+  "short_name": "한자패스",
+  "description": "한국어문회·대한검정회 전 급수 배정한자, 읽기/쓰기 범위 분리, 획순 쓰기 연습, 실제 기출문제와 실전 모의고사",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f5eee0",
+  "theme_color": "#f5eee0",
+  "lang": "ko",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
