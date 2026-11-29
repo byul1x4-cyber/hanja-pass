@@ -128,7 +128,7 @@
           "</div>") +
         sec("실력확인",
           '<div class="menu">' +
-          menuItem("exam", "실제 기출문제", avail.length ? "제" + avail[0].round + "회 · 제" + (avail[1] ? avail[1].round : avail[0].round) + "회 수록" : "이 급수는 기출 수록 준비 중", "exam-real", avail.length ? avail.length + "회" : "") +
+          menuItem("exam", "실제 기출문제", avail.length ? "제" + [...new Set(avail.map(e => e.round))].slice(0, 2).map(r => r + "회").join(" · ") + " 수록" : "이 급수는 기출 수록 준비 중", "exam-real", avail.length ? avail.length + "회" : "") +
           menuItem("mock", "실전 모의고사", "실제 출제 비중으로 푸는 예상문제", "mock") +
           menuItem("pen", "쓰기 시험", "훈음만 보고 백지에 직접 쓰기", "write-exam") +
           "</div>") +
@@ -461,10 +461,13 @@
       }
       return '<div class="page-head"><h1>실제 기출문제</h1><p>' + HP.org().name + " " + g.label + " · 회차를 골라 실제 시험처럼 풀어 보세요</p></div>" +
         exams.map(e => '<button class="examcard" data-id="' + e.id + '"><span class="rnd">제<b>' + e.round + "</b>회</span>" +
-          '<span><span class="t">' + e.gradeLabel + " 기출문제</span><span class=\"s\">" + e.date + " 시행 · " + e.total + "문항 · " + e.minutes + "분 · 합격 " + e.pass + "문항" +
+          '<span><span class="t">' + e.gradeLabel + " 기출문제</span><span class=\"s\">" + (e.date ? e.date + " 시행 · " : "") + e.total + "문항 · " + e.minutes + "분 · 합격 " + e.pass + "문항" +
           (e.skipped ? " · 그림문항 " + e.skipped + "개 제외" : "") + "</span></span>" +
           '<span class="go"><svg><use href="#i-chev"/></svg></span></button>').join("") +
-        '<p class="tiny muted" style="margin-top:14px;line-height:1.7">출처: 한국어문회 공개 기출문제(제113회 2026.05.23. / 제114회 2026.08.22.)<br>기출문제의 저작권은 사단법인 한국어문회에 있습니다.</p>';
+        '<p class="tiny muted" style="margin-top:14px;line-height:1.7">' +
+        (HP.state.org === "gj"
+          ? "출처: 대한검정회 공개 기출문제(정답·해설 포함)<br>기출문제의 저작권은 사단법인 대한검정회에 있습니다."
+          : "출처: 한국어문회 공개 기출문제(제113회 2026.05.23. / 제114회 2026.08.22.)<br>기출문제의 저작권은 사단법인 한국어문회에 있습니다.") + "</p>";
     },
     mount(r, view) {
       view.addEventListener("click", e => {
@@ -570,9 +573,9 @@
       return '<div class="page-head"><h1>설정</h1><p>학습 환경과 자료 안내</p></div>' +
         '<div class="card"><div class="spread"><div><div class="tiny muted">현재 급수</div><div style="font-weight:800;font-size:16px">' + HP.org().name + " " + g.label + '</div></div><button class="btn ghost" style="padding:9px 14px" id="chg">변경</button></div></div>' +
         '<div class="card"><div class="tiny muted" style="margin-bottom:8px">배정한자 자료</div>' +
-        '<div class="small" style="line-height:1.8">한국어문회 — 공개 급수배정 15개 급수 5,978자 (훈음·부수·획수)<br>대한검정회 — 공개 등급별 선정한자 8급~3급 1,000자 (훈음·예시단어)<br>대표 단어 4,742개</div></div>' +
+        '<div class="small" style="line-height:1.8">한국어문회 — 공개 급수배정 15개 급수 5,978자 (훈음·부수·획수)<br>대한검정회 — 공개 등급별 선정한자 8급~3급 1,000자 (훈음·예시단어)<br>대표 단어 4,742개<br><span class="tiny muted">대한검정회 준2급~사범은 공개 배정한자 자료 확보 후 추가합니다.</span></div></div>' +
         '<div class="card"><div class="tiny muted" style="margin-bottom:8px">기출문제</div>' +
-        '<div class="small" style="line-height:1.8">한국어문회 공개 기출 제113회·제114회<br>' + HP.data.exams.length + '개 시험지 · ' + HP.data.exams.reduce((s, e) => s + e.total, 0).toLocaleString() + '문항<br><span class="tiny muted">기출문제의 저작권은 사단법인 한국어문회에 있으며, 개인 학습용으로만 수록했습니다.</span></div></div>' +
+        '<div class="small" style="line-height:1.8">한국어문회 공개 기출 제113·114회(8급·7급Ⅱ·7급·6급Ⅱ·6급·5급Ⅱ·5급)<br>대한검정회 공개 기출 제106회(6급)<br>' + HP.data.exams.length + '개 시험지 · ' + HP.data.exams.reduce((s, e) => s + e.total, 0).toLocaleString() + '문항<br><span class="tiny muted">기출문제의 저작권은 각 주관처(한국어문회·대한검정회)에 있으며, 개인 학습용으로만 수록했습니다.</span></div></div>' +
         '<div class="card"><div class="tiny muted" style="margin-bottom:8px">획순 자료</div><div class="small">hanzi-writer 오픈소스 획순 데이터(CDN)를 사용합니다. 자료가 없는 글자는 격자와 따라쓰기로 연습합니다.</div></div>' +
         '<button class="btn block ghost" id="reset" style="margin-top:14px;color:var(--red);border-color:rgba(181,56,47,.35)">학습 기록 초기화</button>' +
         '<p class="tiny muted" style="text-align:center;margin-top:18px">한자패스 v1.0 · 어문회·검정회 한자 시험대비</p>';

@@ -10,7 +10,7 @@
     antonym: "반의어", synonym: "유의어", homophone: "동음이의어", definition: "뜻풀이",
     idiom: "성어 완성", "write-word": "한자 쓰기", "hunum-mc": "훈음 고르기",
     "hun-mc": "훈 고르기", "eum-mc": "음 고르기", "meaning-mc": "한자 고르기",
-    "word-mc": "한자어 찾기", other: "기타", "stroke-order": "필순", write: "쓰기"
+    "word-mc": "한자어 찾기", other: "기타", "stroke-order": "필순", write: "쓰기", mc: "객관식"
   };
   HP.TYPE_LABEL = TYPE_LABEL;
 
@@ -311,7 +311,7 @@
       const prompt = (instr ? '<div class="tiny muted" style="margin-bottom:8px;line-height:1.45">' + HP.esc(instr) + "</div>" : "") + body;
       return {
         t: q.t, mode, prompt, a: q.a, pick: q.pick, opts, skip: !!q.skip,
-        note: q.t === "hunum" ? "정답: " + q.a : ""
+        note: q.note || (q.t === "hunum" ? "정답: " + q.a : "")
       };
     });
     return {
@@ -360,7 +360,7 @@
       }
       if (st && st.graded) {
         body += '<div class="feedback">' + (st.correct === true ? "✔ 정답입니다." : st.correct === false ? "✕ 틀렸습니다." : "채점 제외") +
-          (q.mode !== "write" || st.revealed ? '<div style="margin-top:6px">정답 <span class="ans">' + E(q.pick && q.opts ? (q.pick + " " + (q.opts.find(o => o.s === q.pick) || {}).txt) : q.a) + "</span>" + (q.note && q.note !== "정답: " + q.a ? '<div class="tiny muted" style="margin-top:4px">' + E(q.note) + "</div>" : "") + "</div>" : "") +
+          (q.mode !== "write" || st.revealed ? '<div style="margin-top:6px">정답 <span class="ans">' + E(q.pick && q.opts ? (q.pick + " " + (q.opts.find(o => o.s === q.pick) || {}).txt) : q.a) + "</span>" + (q.note && q.note !== "정답: " + q.a ? '<div class="tiny muted" style="margin-top:6px;line-height:1.55">' + E(q.note) + "</div>" : "") + "</div>" : "") +
           "</div>";
       }
       if (q.skip) body += '<div class="qfoot"><button class="btn ghost" id="btnPrev">이전</button><button class="btn" id="btnNext">' + (i === n - 1 ? "결과 보기" : "다음") + "</button></div>";
