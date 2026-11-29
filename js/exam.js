@@ -267,7 +267,8 @@
         const cx = scopeData();
         const qs = [];
         const used = new Set();
-        for (let k = 0; k < 10; k++) {
+        const wantQ = Math.max(5, Math.min(100, (HP.settings ? HP.settings().quizCount : 20) || 20));
+        for (let k = 0; k < wantQ; k++) {
           let cand = null;
           for (let t = 0; t < 8 && !cand; t++) {
             const q = G[key] ? G[key](cx) : null;
@@ -611,7 +612,7 @@
         const q = G[id] ? G[id](cx) : null;
         return { id, label, sub, ok: !!q, ic: IC[id] || ["i-pen", ""] };
       });
-      return '<div class="page-head"><h1>유형별 집중 퀴즈</h1><p>' + HP.org().name + " " + g.label + " · 10문항씩 바로 채점</p></div>" +
+      return '<div class="page-head"><h1>유형별 집중 퀴즈</h1><p>' + HP.org().name + " " + g.label + " · " + (HP.settings().quizCount || 20) + "문항씩 바로 채점</p></div>" +
         '<div class="menu">' + avail.map(t =>
           t.ok
             ? '<button class="menu-item" data-quiz="' + t.id + '"><span class="menu-item__icon ' + t.ic[1] + '"><svg><use href="#' + t.ic[0] + '"/></svg></span>' +

@@ -3,7 +3,7 @@
   "use strict";
   const HP = (window.HP = window.HP || {});
   const KEY = "hanjaPass.v1";
-  HP.BUILD = "20261129d";
+  HP.BUILD = "20261129g";
 
   HP.ORG = {
     aw: { id: "aw", name: "한국어문회", exam: "전국한자능력검정시험", cls: "", data: "data/aw.json" },
@@ -20,8 +20,9 @@
   // ── 상태 ─────────────────────────────
   const defaults = () => ({
     org: "aw", gid: "5",
-    known: {}, unknown: {}, marks: {}, wrong: {}, attempts: [], flashSeen: {},
-    seenToday: "", todayDone: 0, created: Date.now()
+    known: {}, confused: {}, unknown: {}, marks: {}, wrong: {}, attempts: [], flashSeen: {},
+    seenToday: "", todayDone: 0, created: Date.now(),
+    settings: { font: "serif", quizCount: 20, flashFront: 3, flashBack: 2, speak: true }
   });
   HP.state = null;
   function loadState() {
@@ -34,6 +35,50 @@
     try { localStorage.setItem(KEY, JSON.stringify(HP.state)); } catch (e) {}
   };
   HP.resetState = function () { HP.state = defaults(); HP.save(); };
+
+  // 카드 상태: known(아는) / confused(헷갈리는) / unknown(모르는) / unseen(아직 안 본)
+  HP.SETTINGS_DEFAULT = { font: "serif", quizCount: 20, flashFront: 3, flashBack: 2, speak: true };
+  HP.settings = function () {
+    const s = HP.state;
+    if (!s.settings || typeof s.settings !== "object") s.settings = {};
+    Object.keys(HP.SETTINGS_DEFAULT).forEach(k => {
+      if (s.settings[k] === undefined || s.settings[k] === null) s.settings[k] = HP.SETTINGS_DEFAULT[k];
+    });
+    return s.settings;
+  };
+  HP.applyFont = function () {
+    if (!HP.state) return;
+    const st = HP.settings();
+    document.documentElement.classList.toggle("hanja-sans", st.font === "sans");
+  };
+  HP.charState = function (ch) {
+    const s = HP.state;
+    if (!s.confused) s.confused = {};
+    if (s.known[ch]) return "known";
+    if (s.confused[ch]) return "confused";
+    if (s.unknown[ch]) return "unknown";
+    return "unseen";
+  };
+  HP.setCharState = function (ch, st) {
+    const s = HP.state;
+    if (!s.confused) s.confused = {};
+    delete s.known[ch]; delete s.confused[ch]; delete s.unknown[ch];
+    if (st === "known") s.known[ch] = 1;
+    else if (st === "confused") s.confused[ch] = 1;
+    else if (st === "unknown") s.unknown[ch] = 1;
+    if (!s.flashSeen) s.flashSeen = {};
+    s.flashSeen[ch] = 1;
+    HP.save();
+  };
+  HP.countStates = function (chars) {
+    const out = { known: 0, confused: 0, unknown: 0, unseen: 0 };
+    chars.forEach(c => { out[HP.charState(c.c)]++; });
+    return out;
+  };
+  HP.stateList = function (chars, states) {
+    const set = new Set(states);
+    return chars.filter(c => set.has(HP.charState(c.c)));
+  };
 
   // ── 데이터 ───────────────────────────
   HP.data = { aw: null, gj: null, words: [], wordByHanja: new Map(), wordByHangul: new Map(), exams: [] };
@@ -184,14 +229,173 @@
     requestAnimationFrame(() => { back.classList.add("on"); sheet.classList.add("on"); });
     const close = () => {
       back.classList.remove("on"); sheet.classList.remove("on");
+      sheet.style.transform = "";
       setTimeout(() => { back.remove(); sheet.remove(); }, 260);
       if (opts.onClose) opts.onClose();
     };
     back.addEventListener("click", close);
     sheet.querySelector(".x").addEventListener("click", close);
+    if (opts.draggable !== false) bindDragDown(sheet, back, close);
     if (opts.mount) opts.mount(sheet, close);
     return close;
   };
+
+  // 아래로 당겨서 시트 닫기 (스크롤이 맨 위일 때만)
+  function bindDragDown(sheet, back, close) {
+    let startY = 0, dy = 0, active = false, armed = false;
+    const reset = () => {
+      sheet.style.transition = "";
+      sheet.style.transform = "";
+      back.style.opacity = "";
+    };
+    const begin = (y, target) => {
+      if (target && target.closest && target.closest("input,textarea,select,canvas,.pad-canvas,.no-drag")) return false;
+      if (sheet.scrollTop > 0) return false;
+      startY = y; dy = 0; active = true; armed = false;
+      return true;
+    };
+    const move = y => {
+      if (!active) return false;
+      dy = y - startY;
+      if (!armed) {
+        if (dy < 8) return false;
+        if (sheet.scrollTop > 0) { active = false; reset(); return false; }
+        armed = true;
+        sheet.style.transition = "none";
+      }
+      if (dy < 0) dy = 0;
+      sheet.style.transform = "translateY(" + dy + "px)";
+      back.style.opacity = String(Math.max(0, 1 - dy / 360));
+      return true;
+    };
+    const end = () => {
+      if (!active) return;
+      active = false;
+      if (armed && dy > 92) { close(); return; }
+      armed = false;
+      reset();
+    };
+
+    sheet.addEventListener("touchstart", e => {
+      if (e.touches.length !== 1) return;
+      begin(e.touches[0].clientY, e.target);
+    }, { passive: true });
+    sheet.addEventListener("touchmove", e => {
+      if (!active) return;
+      if (move(e.touches[0].clientY) && e.cancelable) e.preventDefault();
+    }, { passive: false });
+    sheet.addEventListener("touchend", end);
+    sheet.addEventListener("touchcancel", end);
+
+    // 데스크톱 마우스(터치 기기는 위 touch 처리)
+    sheet.addEventListener("pointerdown", e => {
+      if (e.pointerType !== "mouse" || e.button !== 0) return;
+      if (!begin(e.clientY, e.target)) return;
+      try { sheet.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+    sheet.addEventListener("pointermove", e => {
+      if (e.pointerType !== "mouse" || !active) return;
+      move(e.clientY);
+    });
+    sheet.addEventListener("pointerup", e => {
+      if (e.pointerType !== "mouse") return;
+      end();
+    });
+  }
+
+  // 가운데 팝업(학습할 한자 선택 등)
+  HP.dialog = function (html, opts) {
+    opts = opts || {};
+    const root = document.getElementById("sheetRoot");
+    const back = document.createElement("div");
+    back.className = "dlg-backdrop";
+    const box = document.createElement("div");
+    box.className = "dlg";
+    box.innerHTML = html;
+    back.appendChild(box);
+    root.appendChild(back);
+    requestAnimationFrame(() => back.classList.add("on"));
+    let closed = false;
+    const close = (silent) => {
+      if (closed) return;
+      closed = true;
+      back.classList.remove("on");
+      setTimeout(() => back.remove(), 220);
+      if (!silent && opts.onClose) opts.onClose();
+    };
+    if (opts.backdropClose !== false) back.addEventListener("click", e => { if (e.target === back) close(); });
+    if (opts.mount) opts.mount(box, close);
+    return close;
+  };
+
+  // ── 손가락 제스처: 왼쪽 가장자리에서 오른쪽으로 밀면 뒤로 ──
+  // 집중 학습·시험 세션에서는 절대 뒤로/닫기 제스처가 동작하지 않는다(그만하기 버튼으로만 종료).
+  HP.GESTURE_LOCK = ["flash", "write", "run", "mock", "write-exam", "quiz", "lesson"];
+  HP.gestureLocked = function () {
+    return !!(HP.route && HP.GESTURE_LOCK.indexOf(HP.route.name) >= 0);
+  };
+  function bindEdgeBack() {
+    let sx = 0, sy = 0, dx = 0, tracking = false, engaged = false;
+    const app = document.getElementById("app");
+    const ROOT = ["home", "seodang", "settings", "learn", "exam", "records"];
+    const blocked = t => !!(t && t.closest && t.closest("canvas,.pad-canvas,.no-swipe,.qcard,input,textarea,.hgrid"));
+    const start = (x, y, target) => {
+      if (!HP.route || ROOT.includes(HP.route.name)) return;
+      if (HP.gestureLocked()) return;
+      if (x > 30) return;
+      if (blocked(target)) return;
+      if (document.querySelector(".sheet.on,.dlg-backdrop.on")) return;
+      sx = x; sy = y; dx = 0; tracking = true; engaged = false;
+    };
+    const move = (x, y) => {
+      if (!tracking) return false;
+      dx = x - sx;
+      const dyy = Math.abs(y - sy);
+      if (!engaged) {
+        if (dx < 10 || dx < dyy * 1.25) { if (dx < -10) tracking = false; return false; }
+        engaged = true;
+        app.style.transition = "none";
+      }
+      app.style.transform = "translateX(" + Math.min(dx, 220) + "px)";
+      app.style.opacity = String(Math.min(1, 0.55 + dx / 500));
+      return true;
+    };
+    const end = () => {
+      if (!tracking) return;
+      tracking = false;
+      const go = engaged && dx > 84;
+      engaged = false;
+      app.style.transition = "transform .18s ease, opacity .18s ease";
+      app.style.transform = "";
+      app.style.opacity = "";
+      setTimeout(() => { app.style.transition = ""; }, 220);
+      if (go) HP.back();
+    };
+
+    document.addEventListener("touchstart", e => {
+      if (e.touches.length !== 1) return;
+      start(e.touches[0].clientX, e.touches[0].clientY, e.target);
+    }, { passive: true });
+    document.addEventListener("touchmove", e => {
+      if (!tracking || e.touches.length !== 1) return;
+      if (move(e.touches[0].clientX, e.touches[0].clientY) && e.cancelable) e.preventDefault();
+    }, { passive: false });
+    document.addEventListener("touchend", end);
+    document.addEventListener("touchcancel", end);
+
+    document.addEventListener("pointerdown", e => {
+      if (e.pointerType !== "mouse" || e.button !== 0) return;
+      start(e.clientX, e.clientY, e.target);
+    });
+    document.addEventListener("pointermove", e => {
+      if (e.pointerType !== "mouse" || !tracking) return;
+      move(e.clientX, e.clientY);
+    });
+    document.addEventListener("pointerup", e => {
+      if (e.pointerType !== "mouse") return;
+      end();
+    });
+  }
 
   // ── 라우터 ───────────────────────────
   HP.routes = {};
@@ -218,13 +422,16 @@
     view.innerHTML = "";
     const route = HP.routes[r.name] || HP.routes.home;
     HP.route = r;
+    // 학습 모드 화면은 상·하단 바 없이 전체 화면
+    document.body.classList.toggle("is-bare", !!route.bare);
+    document.body.classList.toggle("is-focus", r.name === "run");
     // 상단바
     const title = typeof route.title === "function" ? route.title(r) : route.title || "한자패스";
     document.getElementById("topTitle").textContent = title;
-    const isHome = ["home", "learn", "exam", "records"].includes(r.name);
+    const isHome = ["home", "seodang", "settings", "learn", "exam", "records"].includes(r.name);
     document.getElementById("btnBack").classList.toggle("is-on", !isHome);
-    // 하단 탭
-    const tabName = { home: "home", learn: "learn", list: "learn", search: "learn", flash: "learn", write: "learn", detail: "learn", exam: "exam", "exam-real": "exam", mock: "exam", quiz: "exam", "write-exam": "exam", run: "exam", records: "records", bookmarks: "records", wrong: "records", stats: "records", settings: "home" }[r.name] || "home";
+    // 하단 탭 (서당 · 자유학습 · 설정)
+    const tabName = { seodang: "seodang", "course-new": "seodang", lesson: "seodang", settings: "settings" }[r.name] || "free";
     document.querySelectorAll("#tabbar a").forEach(a => a.classList.toggle("active", a.dataset.tab === tabName));
     view.scrollTop = 0;
     const out = route.render(r);
@@ -235,6 +442,7 @@
 
   HP.boot = async function () {
     loadState();
+    HP.applyFont();
     const view = document.getElementById("view");
     view.innerHTML = '<div class="loading"><div class="spin"></div><div>한자 자료를 불러오는 중…</div></div>';
     try {
@@ -247,6 +455,7 @@
     window.addEventListener("hashchange", HP.render);
     document.getElementById("btnBack").addEventListener("click", HP.back);
     document.getElementById("btnSettings").addEventListener("click", () => HP.go("settings"));
+    bindEdgeBack();
     if (!location.hash) HP.go("home", true);
     HP.render();
     if ("serviceWorker" in navigator) {
