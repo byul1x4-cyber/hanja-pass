@@ -341,37 +341,46 @@
     canvas.addEventListener("selectstart", stopSelect);
     if (mount.addEventListener) { mount.addEventListener("selectstart", stopSelect); mount.addEventListener("contextmenu", stopSelect); }
 
-    function resize() {
-      const rect = canvas.getBoundingClientRect();
-      size = rect.width || 300;
-      canvas.width = Math.round(size * dpr);
-      canvas.height = Math.round(size * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      redraw();
+    // CSS 표시 크기와 캔버스 비트맵을 항상 일치시킨다 (좌표 밀림 방지)
+    function geom() {
+      const r = canvas.getBoundingClientRect();
+      return { w: r.width || 300, h: r.height || 300 };
     }
+    function ensureBitmap() {
+      const { w, h } = geom();
+      const bw = Math.max(1, Math.round(w * dpr)), bh = Math.max(1, Math.round(h * dpr));
+      if (canvas.width !== bw || canvas.height !== bh) { canvas.width = bw; canvas.height = bh; }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { w, h };
+    }
+    function resize() { ensureBitmap(); redraw(); }
+    // 화면 좌표를 0~1 정규화 좌표로 저장 (표시 크기가 바뀌어도 위치가 어긋나지 않음)
     function pos(e) {
       const r = canvas.getBoundingClientRect();
-      return { x: e.clientX - r.left, y: e.clientY - r.top };
+      return { x: (e.clientX - r.left) / (r.width || 1), y: (e.clientY - r.top) / (r.height || 1) };
     }
     function redraw() {
-      ctx.clearRect(0, 0, size, size);
+      const { w, h } = ensureBitmap();
+      ctx.clearRect(0, 0, w, h);
       ctx.lineCap = "round"; ctx.lineJoin = "round";
       ctx.strokeStyle = opts.color || "#2a2620";
-      ctx.lineWidth = opts.width || Math.max(4, size / 48);
+      ctx.lineWidth = opts.width || Math.max(3, Math.min(w, h) / 42);
       strokes.forEach(st => {
         if (!st.length) return;
+        const P = p => ({ x: p.x * w, y: p.y * h });
+        const a = P(st[0]);
         ctx.beginPath();
         if (st.length === 1) {
-          ctx.arc(st[0].x, st[0].y, ctx.lineWidth / 2.2, 0, Math.PI * 2); ctx.fillStyle = ctx.strokeStyle; ctx.fill();
+          ctx.arc(a.x, a.y, ctx.lineWidth / 2.2, 0, Math.PI * 2); ctx.fillStyle = ctx.strokeStyle; ctx.fill();
           return;
         }
-        ctx.moveTo(st[0].x, st[0].y);
+        ctx.moveTo(a.x, a.y);
         for (let i = 1; i < st.length; i++) {
-          const p = st[i], q = st[i - 1];
+          const p = P(st[i]), q = P(st[i - 1]);
           const mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2;
           ctx.quadraticCurveTo(q.x, q.y, mx, my);
         }
-        const last = st[st.length - 1];
+        const last = P(st[st.length - 1]);
         ctx.lineTo(last.x, last.y);
         ctx.stroke();
       });
@@ -404,6 +413,9 @@
     canvas.addEventListener("pointerleave", up);
     requestAnimationFrame(resize);
     window.addEventListener("resize", resize);
+    // 레이아웃으로 캔버스 표시 크기가 바뀌면 비트맵도 다시 맞춘다
+    let ro = null;
+    if (window.ResizeObserver) { ro = new ResizeObserver(() => redraw()); ro.observe(canvas); }
     return {
       canvas,
       clear() { strokes = []; redraw(); if (opts.onDraw) opts.onDraw(0); if (opts.onStrokeEnd) opts.onStrokeEnd(strokes); },
@@ -418,7 +430,7 @@
       strokeCount: () => strokes.length,
       strokes: () => strokes.map(s => s.map(p => ({ x: p.x, y: p.y }))),
       redraw,
-      destroy() { window.removeEventListener("resize", resize); }
+      destroy() { window.removeEventListener("resize", resize); if (ro) ro.disconnect(); }
     };
   };
 
