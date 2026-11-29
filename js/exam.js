@@ -349,23 +349,48 @@
     const qs = cfg.questions;
     const n = qs.length;
     let i = 0, answers = new Array(n).fill(null), done = false, left = (cfg.minutes || 0) * 60;
+    const inks = new Array(n).fill(null);   // 문항별 사용자가 쓴 획(내 글씨 보존)
     let timer = null;
     const state = { cfg, answers, qs };
+
+    // iOS 키보드: visualViewport가 줄면 카드 최소높이를 풀고 버튼을 화면 안으로
+    const vv = window.visualViewport;
+    function onVV() {
+      if (!document.body.contains(root)) return;
+      const kb = !!(vv && vv.height < window.innerHeight - 120);
+      document.body.classList.toggle("kb-open", kb);
+      if (kb) { const f = root.querySelector(".qfoot"); if (f) ensureVisible(f); }
+    }
+    if (vv) vv.addEventListener("resize", onVV);
+    HP._cleanups = HP._cleanups || [];
+    HP._cleanups.push(() => {
+      if (vv) vv.removeEventListener("resize", onVV);
+      document.body.classList.remove("kb-open");
+    });
 
     function header() {
       return '<div class="exam-top"><button class="pill" id="btnList">☰ 목록</button><span class="pill">' + E(cfg.mode === "real" ? cfg.gradeLabel + " 기출 " + (cfg.round || "") + "회" : cfg.title) + "</span>" +
         (cfg.minutes ? '<span class="timer" id="timer">' + HP.fmtTime(left) + "</span>" : "<span class=\"timer\">연습</span>") + "</div>" +
         '<div class="qbar"><i id="qbar" style="width:0%"></i></div>';
     }
-    function render() {
-      const q = qs[i];
-      const st = answers[i];
-      let body = '<div class="qcard"><div class="qhead"><span class="n">' + (i + 1) + "</span><span class=\"type\">" + (TYPE_LABEL[q.t] || "") + "</span><span style=\"margin-left:auto\">" + (i + 1) + " / " + n + "</span></div>";
-      body += '<div class="qtext">' + q.prompt + "</div>";
-      if (q.skip) {
-        body += '<div class="feedback" style="margin-top:14px">이 문항은 시험지에 그림으로 실린 문제(필순)라 앱에서는 풀 수 없습니다. 채점에서 제외됩니다.</div>';
-      } else if (q.mode === "mc") {
-        body += '<div class="qopts">' + q.opts.map(o => {
+    // ── 문제 카드 렌더 (버튼은 항상 입력창·선택지 바로 아래) ──
+    function feedbackInner(q, st) {
+      return (st.correct === true ? "✔ 정답입니다." : st.correct === false ? "✕ 틀렸습니다." : "채점 제외") +
+        (q.mode !== "write" || st.revealed ? '<div style="margin-top:6px">정답 <span class="ans">' + E(q.pick && q.opts ? (q.pick + " " + (q.opts.find(o => o.s === q.pick) || {}).txt) : q.a) + "</span>" + (q.note && q.note !== "정답: " + q.a ? '<div class="tiny muted" style="margin-top:6px;line-height:1.55">' + E(q.note) + "</div>" : "") + "</div>" : "");
+    }
+    function feedbackHTML(q, st) { return '<div class="feedback">' + feedbackInner(q, st) + "</div>"; }
+
+    function footHTML(q, st) {
+      let f = '<div class="qfoot"><button class="btn ghost" id="btnPrev">이전</button>';
+      if (q.mode === "text" && !st) f += '<button class="btn" id="btnSubmit">확인</button>';
+      else if (q.mode === "write" && !st) f += '<button class="btn" id="btnWriteDone">다 썼어요</button>';
+      else f += '<button class="btn" id="btnNext">' + (i === n - 1 ? "결과 보기" : "다음 문제") + "</button>";
+      return f + "</div>";
+    }
+
+    function answerHTML(q, st) {
+      if (q.mode === "mc") {
+        return '<div class="qopts">' + q.opts.map(o => {
           let cls = "";
           if (st) {
             if (o.s === q.pick) cls = "ok";
@@ -373,32 +398,104 @@
           }
           return '<button class="qopt ' + cls + '" data-opt="' + o.s + '"' + (st ? " disabled" : "") + '><span class="num">' + o.s + "</span><span class=\"txt\"><span class=\"han\">" + E(o.txt) + "</span></span></button>";
         }).join("") + "</div>";
-      } else if (q.mode === "text") {
-        body += '<div class="input-wrap"><input id="ansInput" lang="ko" autocomplete="off" autocapitalize="off" placeholder="답을 입력하세요" value="' + (st && st.text ? E(st.text) : "") + '"' + (st ? " disabled" : "") + "></div>";
-      } else if (q.mode === "write") {
-        body += '<div class="writer" style="margin-top:12px"><div class="writer__stage" style="width:min(72vw,260px)"><div class="writer__grid"><i></i></div><div id="padHost" style="position:absolute;inset:0"></div></div></div>' +
-          '<div class="row" style="justify-content:center;margin-top:10px;gap:8px"><button class="tool" id="wUndo">되돌리기</button><button class="tool" id="wClear">지우기</button><button class="tool" id="wReveal">정답 보기</button></div>';
       }
-      if (st && st.graded) {
-        body += '<div class="feedback">' + (st.correct === true ? "✔ 정답입니다." : st.correct === false ? "✕ 틀렸습니다." : "채점 제외") +
-          (q.mode !== "write" || st.revealed ? '<div style="margin-top:6px">정답 <span class="ans">' + E(q.pick && q.opts ? (q.pick + " " + (q.opts.find(o => o.s === q.pick) || {}).txt) : q.a) + "</span>" + (q.note && q.note !== "정답: " + q.a ? '<div class="tiny muted" style="margin-top:6px;line-height:1.55">' + E(q.note) + "</div>" : "") + "</div>" : "") +
-          "</div>";
+      if (q.mode === "text") {
+        return '<div class="input-wrap"><input id="ansInput" type="text" lang="ko" inputmode="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="' + (st ? "next" : "done") + '" placeholder="답을 입력하세요" value="' + (st && st.text ? E(st.text) : "") + '"' + (st ? " readonly" : "") + "></div>";
       }
-      if (q.skip) body += '<div class="qfoot"><button class="btn ghost" id="btnPrev">이전</button><button class="btn" id="btnNext">' + (i === n - 1 ? "결과 보기" : "다음") + "</button></div>";
-      else if (q.mode === "text" && !st) body += '<div class="qfoot"><button class="btn ghost" id="btnPrev">이전</button><button class="btn" id="btnSubmit">확인</button></div>';
-      else if (q.mode === "write" && !st) body += '<div class="qfoot"><button class="btn ghost" id="btnPrev">이전</button><button class="btn" id="btnWriteDone">다 썼어요</button></div>';
-      else body += '<div class="qfoot"><button class="btn ghost" id="btnPrev">이전</button><button class="btn" id="btnNext">' + (i === n - 1 ? "결과 보기" : "다음") + "</button></div>";
+      if (q.mode === "write") {
+        // 정답 한자 수만큼 쓰기 칸을 나누어 만든니다 (特別 → 2칸)
+        const ncell = Math.max(1, Math.min(4, answerChars(q).length || 1));
+        const cw = ncell === 1 ? 200 : ncell === 2 ? 148 : ncell === 3 ? 108 : 86;
+        let cells = "";
+        for (let k = 0; k < ncell; k++) {
+          cells += '<div class="writer__stage" style="width:min(' + Math.floor(84 / ncell) + 'vw,' + cw + 'px)"><div class="writer__grid"><i></i></div><div class="pad-host" data-cell="' + k + '" style="position:absolute;inset:0"></div></div>';
+        }
+        return '<div class="writer qwriter"><div class="qwriter__cells' + (ncell > 1 ? " multi" : "") + '">' + cells + '</div></div>' +
+          '<div class="row qwriter__tools"><button class="tool" id="wUndo">되돌리기</button><button class="tool" id="wClear">지우기</button><button class="tool" id="wReveal">정답 보기</button></div>';
+      }
+      return "";
+    }
+
+    function render() {
+      const q = qs[i];
+      const st = answers[i];
+      const keepFocus = !!(document.activeElement && document.activeElement.id === "ansInput");
+      let body = '<div class="qcard' + (q.mode === "write" ? " qcard--write" : "") + '">' +
+        '<div class="qhead"><span class="n">' + (i + 1) + "</span><span class=\"type\">" + (TYPE_LABEL[q.t] || "") + "</span><span style=\"margin-left:auto\">" + (i + 1) + " / " + n + "</span></div>";
+      body += '<div class="qtext">' + q.prompt + "</div>";
+      if (q.skip) {
+        body += '<div class="feedback" style="margin-top:14px">이 문항은 시험지에 그림으로 실린 문제(필순)라 앱에서는 풀 수 없습니다. 채점에서 제외됩니다.</div>';
+      } else {
+        body += answerHTML(q, st);
+      }
+      const fb = st && st.graded ? feedbackHTML(q, st) : "";
+      const foot = footHTML(q, st);
+      // 주관식은 입력창 바로 아래에 확인/다음 버튼, 피드백은 그 아래
+      body += (q.mode === "text" && !q.skip) ? foot + fb : fb + foot;
       body += "</div>";
       root.innerHTML = header() + body;
       root.querySelector("#qbar").style.width = ((i + 1) / n * 100) + "%";
-      bind();
+      bind(keepFocus);
     }
 
-    function bind() {
+    // 키보드가 올라와도 버튼이 화면 안(visualViewport)에 들어오게
+    function ensureVisible(el) {
+      if (!el) return;
+      const vv = window.visualViewport;
+      const top = vv ? vv.offsetTop : window.scrollY;
+      const h = vv ? vv.height : window.innerHeight;
+      const r = el.getBoundingClientRect();
+      const m = 14;
+      if (r.bottom > top + h - m) window.scrollBy(0, r.bottom - (top + h - m));
+      else if (r.top < top + 8) window.scrollBy(0, r.top - top - 8);
+    }
+
+    function focusInput() {
+      const inp = root.querySelector("#ansInput");
+      if (!inp) return;
+      const go = () => { try { inp.focus({ preventScroll: true }); } catch (e) {} };
+      go();
+      requestAnimationFrame(go);
+      setTimeout(go, 90);
+      setTimeout(() => { const f = root.querySelector(".qfoot"); if (f) ensureVisible(f); }, 280);
+    }
+
+    function goNext() {
+      if (i === n - 1) finish();
+      else { i++; render(); }
+    }
+
+    // 채점 결과를 '다시 그리지 않고' 제자리에서 반영 → 포커스/키보드 유지
+    function gradeTextInPlace(q, ok) {
+      const inp = root.querySelector("#ansInput");
+      const foot = root.querySelector(".qfoot");
+      if (!inp || !foot) return false;
+      try { inp.readOnly = true; } catch (e) { return false; }
+      inp.setAttribute("enterkeyhint", "next");
+      inp.classList.add("graded");
+      const sub = foot.querySelector("#btnSubmit");
+      if (sub) {
+        const b = document.createElement("button");
+        b.className = "btn";
+        b.id = "btnNext";
+        b.textContent = i === n - 1 ? "결과 보기" : "다음 문제";
+        b.addEventListener("click", goNext);
+        sub.replaceWith(b);
+      }
+      const fb = document.createElement("div");
+      fb.className = "feedback";
+      fb.innerHTML = feedbackInner(q, answers[i]);
+      foot.after(fb);
+      setTimeout(() => ensureVisible(fb), 40);
+      setTimeout(() => { const f = root.querySelector(".qfoot"); if (f) ensureVisible(f); }, 220);
+      try { inp.focus({ preventScroll: true }); } catch (e) {}
+      return true;
+    }
+
+    function bind(keepFocus) {
       const q = qs[i];
       const lb = root.querySelector("#btnList");
       if (lb) lb.addEventListener("click", openList);
-      const bar = root.querySelector("#qbar");
       root.querySelectorAll("[data-opt]").forEach(b => b.addEventListener("click", () => {
         if (answers[i]) return;
         const pick = b.dataset.opt;
@@ -408,41 +505,39 @@
       }));
       const inp = root.querySelector("#ansInput");
       if (inp) {
-        inp.addEventListener("keydown", e => { if (e.key === "Enter") submitText(); });
-        setTimeout(() => inp.focus({ preventScroll: true }), 60);
+        inp.addEventListener("keydown", e => {
+          if (e.key !== "Enter" && e.keyCode !== 13) return;
+          if (e.isComposing || e.keyCode === 229) return;   // 한글 조합 중 엔터는 무시
+          e.preventDefault();
+          if (answers[i]) goNext(); else submitText();
+        });
+        if (!answers[i] || keepFocus) focusInput();
       }
       const sub = root.querySelector("#btnSubmit");
       if (sub) sub.addEventListener("click", submitText);
       const next = root.querySelector("#btnNext");
-      if (next) next.addEventListener("click", () => { if (i === n - 1) finish(); else { i++; render(); } });
+      if (next) next.addEventListener("click", goNext);
       const prev = root.querySelector("#btnPrev");
       if (prev) prev.addEventListener("click", () => { if (i > 0) { i--; render(); } });
       const wd = root.querySelector("#btnWriteDone");
-      let pad = null;
-      if (root.querySelector("#padHost")) {
-        pad = HP.pad(root.querySelector("#padHost"));
-        HP._cleanups = HP._cleanups || []; HP._cleanups.push(() => pad.destroy());
-        root.querySelector("#wUndo").addEventListener("click", () => pad.undo());
-        root.querySelector("#wClear").addEventListener("click", () => pad.clear());
-        root.querySelector("#wReveal").addEventListener("click", () => {
-          answers[i] = { graded: false, revealed: true };
-          showAnswerSheet(q, () => {
-            const ans = answers[i];
-            HP.sheet('<div class="sheet__title">내가 쓴 답은?</div><div class="sheet__sub">모범 한자와 비교해 보세요</div>' +
-              '<div class="row" style="gap:10px;margin-top:6px"><button class="btn green" style="flex:1" data-self="1">맞았어요</button>' +
-              '<button class="btn ghost" style="flex:1;color:var(--red)" data-self="0">틀렸어요</button></div>', {
-                mount(sheet, close) {
-                  sheet.addEventListener("click", ev => {
-                    const b = ev.target.closest("[data-self]"); if (!b) return;
-                    const ok = b.dataset.self === "1";
-                    answers[i] = { graded: true, correct: ok, revealed: true, self: true };
-                    if (!ok) recordWrong(q, "직접 씀");
-                    close(); render();
-                  });
-                }
-              });
-          });
+      if (wd) wd.addEventListener("click", () => selfGrade(q));
+      if (root.querySelector(".pad-host")) {
+        const cells = Array.prototype.slice.call(root.querySelectorAll(".pad-host"));
+        const pads = [];
+        let active = 0;
+        const saved = Array.isArray(inks[i]) ? inks[i] : (inks[i] ? [inks[i]] : []);
+        cells.forEach(h => {
+          const k = parseInt(h.dataset.cell, 10) || 0;
+          const pad = HP.pad(h, { onStrokeEnd: () => { inks[i] = pads.map(p => p.strokes()); } });
+          if (saved[k] && saved[k].length) pad.restore(saved[k]);
+          h.addEventListener("pointerdown", () => { active = k; }, true);
+          pads.push(pad);
         });
+        inks[i] = pads.map(p => p.strokes());
+        HP._cleanups = HP._cleanups || []; HP._cleanups.push(() => pads.forEach(p => p.destroy()));
+        root.querySelector("#wUndo").addEventListener("click", () => { pads[active].undo(); inks[i] = pads.map(p => p.strokes()); });
+        root.querySelector("#wClear").addEventListener("click", () => { pads[active].clear(); inks[i] = pads.map(p => p.strokes()); });
+        root.querySelector("#wReveal").addEventListener("click", () => selfGrade(q));
       }
       if (q.skip) { answers[i] = answers[i] || { graded: true, correct: null, skip: true }; }
     }
@@ -469,11 +564,12 @@
       const q = qs[i], inp = root.querySelector("#ansInput");
       if (!inp || answers[i]) return;
       const val = inp.value.trim();
-      if (!val) { HP.toast("답을 입력해 주세요"); return; }
+      if (!val) { HP.toast("답을 입력해 주세요"); try { inp.focus({ preventScroll: true }); } catch (e) {} return; }
       const ok = matchAnswer(val, q);
       answers[i] = { text: val, graded: true, correct: ok };
       if (!ok) recordWrong(q, val);
-      render();
+      // 다시 그리지 않고 제자리에서 채점 → 키보드·포커스 유지(엔터로 바로 다음 문제)
+      if (!gradeTextInPlace(q, ok)) render();
     }
 
     function stripParen(s) { return s.replace(/\([^)]*\)/g, ""); }
@@ -498,18 +594,107 @@
       return false;
     }
 
-    function showAnswerSheet(q, cb) {
-      HP.sheet('<div class="sheet__title">모범 한자</div><div class="hd" style="padding-top:4px">' +
-        '<div class="hd__grid" id="ansStage"><span class="ch" style="font-size:96px">' + E(q.a || "") + "</span></div>" +
-        '<div class="hd__hun" style="margin-top:10px">' + E(q.a || "") + "</div>" +
-        '<div class="tiny muted">획순을 보며 내가 쓴 글자와 비교해 보세요</div></div>' +
-        '<div class="row" style="margin-top:16px"><button class="btn ghost" style="flex:1" id="replay">획순 재생</button><button class="btn" style="flex:1" id="done">비교 끝</button></div>', {
+    // 정답 문자열 → 복수 정답 목록 ("战/戦" → ["战","戦"], "特別" → ["特別"])
+    function answerAlts(q) {
+      const raw = String((q.a != null ? q.a : (q.pick && q.opts ? (q.opts.find(o => o.s === q.pick) || {}).txt : "")) || "");
+      const clean = raw.replace(/[()（）]/g, " ");
+      const alts = clean.split(/[\/,·;]/).map(part => {
+        const hs = [...part].filter(ch => /[\u3400-\u9fff\uf900-\ufaff]/.test(ch));
+        return hs.length ? hs.join("") : part.replace(/\s+/g, "");
+      }).filter(s => s);
+      return alts.length ? alts : [raw.trim()];
+    }
+    function answerChars(q) {
+      const alt = answerAlts(q)[0] || "";
+      const out = [];
+      [...alt].forEach(ch => { if (out.indexOf(ch) < 0) out.push(ch); });
+      return out.length ? out : [alt];
+    }
+
+    function showAnswerSheet(q, cb, opts) {
+      opts = opts || {};
+      const alts = answerAlts(q);
+      const rawAns = String(q.a || "");
+      const label = alts.length > 1 ? alts[0] : rawAns;
+      const selfRow = opts.self
+        ? '<div class="row" style="margin-top:10px;gap:10px"><button class="btn green" style="flex:1" data-self="1">맞았어요</button>' +
+          '<button class="btn ghost" style="flex:1;color:var(--red)" data-self="0">틀렸어요</button></div>'
+        : "";
+      HP.sheet('<div class="sheet__title">모범 한자</div><div class="hd' + (opts.self ? " hd--self" : "") + '" style="padding-top:4px">' +
+        '<div id="ansStages"></div>' +
+        (alts.length > 1 ? '<div class="ans-chips" id="ansChips">' + alts.map((c, k) => '<button class="chip-btn' + (k === 0 ? " on" : "") + '" data-ch="' + E(c) + '">' + E(c) + "</button>").join("") + "</div>" : "") +
+        '<div class="hd__hun" style="margin-top:10px">' + E(label) + "</div>" +
+        '<div class="tiny muted" id="ansHint">획순을 보며 내가 쓴 글자와 비교해 보세요</div></div>' +
+        '<div class="row" style="margin-top:16px"><button class="btn ghost" style="flex:1" id="replay">획순 재생</button>' +
+        (opts.self ? "" : '<button class="btn" style="flex:1" id="done">비교 끝</button>') + "</div>" + selfRow, {
         mount(sheet, close) {
-          const player = HP.strokePlayer(sheet.querySelector("#ansStage"), q.a, { size: 200, fontSize: 96 });
-          sheet.querySelector("#replay").addEventListener("click", () => player.play());
-          sheet.querySelector("#done").addEventListener("click", () => { close(); cb && cb(); });
+          const wrap = sheet.querySelector("#ansStages");
+          const hint = sheet.querySelector("#ansHint");
+          const rep = sheet.querySelector("#replay");
+          let players = [];
+          function paint(alt) {
+            players.forEach(p => { try { p.destroy(); } catch (e) {} });
+            players = [];
+            const chars = [...alt];
+            const multi = chars.length > 1;
+            wrap.innerHTML = (multi ? '<div class="hd__row">' : "") +
+              chars.map((c, k) => '<div class="hd__grid' + (multi ? "" : "") + '" data-stage="' + k + '"></div>').join("") +
+              (multi ? "</div>" : "");
+            rep.disabled = false; rep.classList.remove("off");
+            hint.textContent = "획순을 보며 내가 쓴 글자와 비교해 보세요";
+            let missing = 0;
+            chars.forEach((c, k) => {
+              const h = wrap.querySelector('[data-stage="' + k + '"]');
+              const p = HP.strokePlayer(h, c, { size: multi ? 104 : 168, fontSize: multi ? 74 : 104, showOutline: true, fallbackSolid: true });
+              players.push(p);
+              p.whenReady(ok => {
+                if (!ok) {
+                  missing++;
+                  if (missing >= players.length) {
+                    rep.disabled = true; rep.classList.add("off");
+                    hint.textContent = "이 글자는 획순 자료가 없어 글자 모양으로 보여 드려요";
+                  }
+                }
+              });
+            });
+          }
+          paint(alts[0]);
+          const chips = sheet.querySelector("#ansChips");
+          if (chips) chips.addEventListener("click", e => {
+            const b = e.target.closest("[data-ch]"); if (!b) return;
+            chips.querySelectorAll(".chip-btn").forEach(x => x.classList.toggle("on", x === b));
+            paint(b.dataset.ch);
+          });
+          rep.addEventListener("click", () => {
+            const okPlayers = players.filter(p => p.ok);
+            if (!okPlayers.length) { HP.toast("이 글자는 획순 자료가 없어 재생할 수 없어요"); return; }
+            okPlayers.forEach((p, k) => setTimeout(() => p.play(), k * 950));
+          });
+          if (opts.self) {
+            sheet.addEventListener("click", e => {
+              const b = e.target.closest("[data-self]"); if (!b) return;
+              close();
+              cb && cb(b.dataset.self === "1");
+            });
+          } else {
+            const done = sheet.querySelector("#done");
+            if (done) done.addEventListener("click", () => { close(); cb && cb(); });
+          }
         }
       });
+    }
+
+    // 쓰기 문항 자가채점: 다 썼어요 / 정답 보기 → 모범 한자 + 맞았어요·틀렸어요 → 다음 문제
+    function selfGrade(q) {
+      if (answers[i]) return;
+      answers[i] = { graded: false, revealed: true };
+      showAnswerSheet(q, ok => {
+        const isOk = ok === true;
+        answers[i] = { graded: true, correct: isOk, revealed: true, self: true };
+        if (!isOk) recordWrong(q, "직접 씀");
+        render();
+        setTimeout(() => { const b = root.querySelector("#btnNext"); if (b) ensureVisible(b); }, 60);
+      }, { self: true });
     }
 
     function recordWrong(q, mine) {

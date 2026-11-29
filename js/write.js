@@ -29,30 +29,131 @@
   };
   HP.charDataLoader = function (char) { return HP.charData(char); };
 
+  /* ── 한자 잉크(획) 영역 ─────────────────────────────────────
+     Make Me a Hanzi 좌표: 1024 격자, 기준선 y=900 (윗변 y=-124).
+     획 중심선(medians)의 최소·최대에 획 두께 여유를 더해 실제 잉크 범위를 구한다. */
+  HP.inkBox = function (data, padUnits) {
+    if (!data || !data.medians || !data.medians.length) return null;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    data.medians.forEach(m => (m || []).forEach(p => {
+      const x = p[0], y = p[1];
+      if (x < x0) x0 = x; if (x > x1) x1 = x;
+      if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }));
+    if (!isFinite(x0)) return null;
+    const p = padUnits == null ? 26 : padUnits;
+    return { x0: x0 - p, y0: y0 - p, x1: x1 + p, y1: y1 + p };
+  };
+
+  /* 실제 획(패스) 경계 상자 — 획 두께·꼬리까지 포함한 정확한 잉크 범위 */
+  const inkCache = new Map();
+  HP.realInkBox = function (char, data) {
+    if (inkCache.has(char)) return inkCache.get(char);
+    let box = null;
+    try {
+      const NS = "http://www.w3.org/2000/svg";
+      const svg = document.createElementNS(NS, "svg");
+      svg.setAttribute("width", "10"); svg.setAttribute("height", "10");
+      svg.style.cssText = "position:absolute;left:-9999px;top:0;width:10px;height:10px;overflow:hidden";
+      const g = document.createElementNS(NS, "g");
+      svg.appendChild(g);
+      (data.strokes || []).forEach(d => {
+        const p = document.createElementNS(NS, "path");
+        p.setAttribute("d", d);
+        g.appendChild(p);
+      });
+      document.body.appendChild(svg);
+      const bbs = Array.prototype.slice.call(g.querySelectorAll("path")).map(p => p.getBBox()).filter(b => b.width || b.height);
+      if (bbs.length) {
+        box = {
+          x0: Math.min.apply(null, bbs.map(b => b.x)), y0: Math.min.apply(null, bbs.map(b => b.y)),
+          x1: Math.max.apply(null, bbs.map(b => b.x + b.width)), y1: Math.max.apply(null, bbs.map(b => b.y + b.height))
+        };
+      }
+      svg.remove();
+    } catch (e) { box = null; }
+    const res = box || HP.inkBox(data, 26);
+    inkCache.set(char, res);
+    return res;
+  };
+
+  /* 한자 좌표 → 화면 좌표 (HanziWriter와 같은 격자 기준) */
+  HP.glyphMapper = function (size, padding) {
+    const s = (size - 2 * padding) / 1024;
+    return {
+      s,
+      x: v => padding + v * s,
+      y: v => size - padding - (v + 124) * s
+    };
+  };
+
+  /* 잉크 범위를 정사각형으로 만들어 viewBox에 적용 → 어떤 한자든 격자 정중앙에 여백과 함께 놓인다 */
+  HP.inkViewBox = function (svg, box, size, padding, margin) {
+    if (!svg || !box) return;
+    const map = HP.glyphMapper(size, padding);
+    const x0 = map.x(box.x0), x1 = map.x(box.x1);
+    const y0 = map.y(box.y1), y1 = map.y(box.y0);
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    const side = Math.max(x1 - x0, y1 - y0) * (margin == null ? 1.1 : margin);
+    if (!(side > 0)) return;
+    svg.setAttribute("viewBox", (cx - side / 2).toFixed(2) + " " + (cy - side / 2).toFixed(2) + " " + side.toFixed(2) + " " + side.toFixed(2));
+    svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
+  };
+
   /* 획순 애니메이션 카드. 반환: {play, playStroke, stop, ok} */
   HP.strokePlayer = function (el, char, opts) {
     opts = opts || {};
+    const solid = !!opts.fallbackSolid;
     const api = { ok: false, play() {}, playStroke() {}, stop() {}, destroy() { el.innerHTML = ""; } };
-    el.innerHTML = '<div style="font-family:var(--serif);font-size:' + (opts.fontSize || 120) + 'px;line-height:1;color:#241f18;display:flex;align-items:center;justify-content:center;height:100%;opacity:.55">' + HP.esc(char) + "</div>";
+    let settled = null, readyCbs = [];
+    api.whenReady = cb => { if (settled === null) readyCbs.push(cb); else cb(settled); };
+    function settle(ok) { settled = ok; const cbs = readyCbs; readyCbs = []; cbs.forEach(cb => cb(ok)); }
+    function fallback() {
+      const fs = opts.fontSize || Math.round((el.clientWidth || 160) * 0.82);
+      el.innerHTML = '<div style="font-family:var(--serif);font-size:' + fs + 'px;line-height:1;color:#241f18;display:flex;align-items:center;justify-content:center;height:100%;opacity:' + (solid ? 1 : 0.55) + '">' + HP.esc(char) + "</div>";
+    }
+    fallback();
     HP.loadHanziWriter().then(HanziWriter => {
+      const cw = el.clientWidth || 0, chh = el.clientHeight || 0;
+      const want = opts.size || 180;
+      // 컨테이너보다 큰 SVG를 만들면 격자를 넘쳐 잘려 보인다 → 상자 크기에 맞춘다
+      const size = Math.max(48, Math.round(Math.min(want, cw || want, chh || want)));
+      const padding = opts.padding == null ? Math.max(6, Math.round(size * 0.07)) : opts.padding;
       el.innerHTML = "";
-      const size = opts.size || el.clientWidth || 180;
       const writer = HanziWriter.create(el, char, {
-        width: size, height: size, padding: 12,
+        width: size, height: size, padding: padding,
         strokeColor: "#2a2620", radicalColor: "#b5382f",
         outlineColor: "rgba(160,130,80,.35)",
         showOutline: opts.showOutline !== false,
         strokeAnimationSpeed: opts.speed || 1.1,
         delayBetweenStrokes: opts.delay || 220,
-        charDataLoader: HP.charDataLoader
+        charDataLoader: HP.charDataLoader,
+        onLoadCharDataSuccess: (data) => {
+          // 획 실제 범위 기준으로 중앙 정렬(정자 격자 안에 잘림 없이)
+          try { HP.inkViewBox(el.querySelector("svg"), HP.realInkBox(char, data), size, padding, 1.06); } catch (e) {}
+          api.ok = true;
+          settle(true);
+        },
+        onLoadCharDataError: () => {
+          // 획순 자료가 없는 희귀자·약자 → 빈 격자 대신 큰 글자로 보여 준다
+          api.ok = false;
+          fallback();
+          settle(false);
+        }
       });
-      api.ok = true;
+      HP.charData(char).then(d => {
+        if (!el.querySelector("svg")) return;
+        HP.inkViewBox(el.querySelector("svg"), HP.realInkBox(char, d), size, padding, 1.06);
+      }).catch(() => {});
       api.writer = writer;
-      api.play = () => writer.animateCharacter();
-      api.playStroke = i => writer.animateStroke(i);
+      api.fit = () => {
+        HP.charData(char).then(d => HP.inkViewBox(el.querySelector("svg"), HP.realInkBox(char, d), size, padding, 1.06)).catch(() => {});
+      };
+      api.play = () => { if (api.ok) writer.animateCharacter(); };
+      api.playStroke = i => { if (api.ok) writer.animateStroke(i); };
       api.stop = () => writer.cancelQuiz && writer.cancelQuiz();
-      if (opts.autoplay) setTimeout(() => { try { writer.animateCharacter(); } catch (e) {} }, 260);
-    }).catch(() => { /* 폴백 유지 */ });
+      if (opts.autoplay) setTimeout(() => { try { if (api.ok) writer.animateCharacter(); } catch (e) {} }, 260);
+    }).catch(() => { fallback(); settle(false); });
     return api;
   };
 
@@ -66,7 +167,7 @@
     const outEl = host.querySelector(".gw-outline");
     const inkEl = host.querySelector(".gw-ink");
     const numEl = host.querySelector(".gw-num");
-    let data = null, mode = opts.mode || "num", dead = false, playTimer = null, inkWriter = null;
+    let data = null, mode = opts.mode || "num", dead = false, playTimer = null, inkWriter = null, lastFit = null;
 
     const api = {
       ready: false,
@@ -78,16 +179,36 @@
 
     function glyphBox() {
       const size = Math.max(40, host.clientWidth || opts.size || 300);
-      const pad = opts.padding == null ? 4 : opts.padding;
+      const pad = opts.padding == null ? Math.max(6, Math.round(size * 0.03)) : opts.padding;
       return { size, pad, scale: (size - 2 * pad) / 1024 };
+    }
+
+    /* 가이드(잉크 기준 정렬)와 애니메이션 잉크(HanziWriter, 격자 기준)를 같은 위치에 맞춘다 */
+    function shiftInk(size, pad, fit, cx, cy) {
+      const svg = inkEl && inkEl.querySelector ? inkEl.querySelector("svg") : null;
+      if (!svg) return;
+      const em = (size - 2 * pad) / 1024;
+      if (!(em > 0)) return;
+      const a = fit / em;
+      const tx = size / 2 - (pad / em + cx) * fit;
+      const ty = size / 2 - ((size - pad) / em - 124 - cy) * fit;
+      svg.style.transformOrigin = "0 0";
+      svg.style.transform = "translate(" + tx.toFixed(2) + "px," + ty.toFixed(2) + "px) scale(" + a.toFixed(4) + ")";
     }
 
     function build() {
       if (!data) return;
-      const { size, pad, scale } = glyphBox();
-      const tf = "translate(" + pad + "," + (size - pad - 124 * scale) + ") scale(" + scale + "," + (-scale) + ")";
+      const { size, pad } = glyphBox();
+      // 잉크 실제 범위를 격자 정중앙에 맞춘다 (획 두께 여유 포함)
+      const box = HP.realInkBox(char, data) || { x0: 0, y0: -124, x1: 1024, y1: 900 };
+      const cx = (box.x0 + box.x1) / 2, cy = (box.y0 + box.y1) / 2;
+      const span = Math.max(box.x1 - box.x0, box.y1 - box.y0, 1);
+      const fit = ((size - 2 * pad) / span) * 0.97;
+      lastFit = { size, pad, fit, cx, cy };
+      const tf = "translate(" + (size / 2) + "," + (size / 2) + ") scale(" + fit + "," + (-fit) + ") translate(" + (-cx) + "," + (-cy) + ")";
       outEl.setAttribute("viewBox", "0 0 " + size + " " + size);
       numEl.setAttribute("viewBox", "0 0 " + size + " " + size);
+      shiftInk(size, pad, fit, cx, cy);
       const strokes = data.strokes || [];
       const medians = data.medians || [];
       let paths = "";
@@ -99,7 +220,7 @@
       // 번호 + 방향 화살표
       const r = Math.max(9, size * 0.042);
       const fs = Math.round(r * 1.3);
-      const map = p => [pad + scale * p[0], size - pad - scale * (p[1] + 124)];
+      const map = p => [size / 2 + (p[0] - cx) * fit, size / 2 - (p[1] - cy) * fit];
       let nums = "";
       const placed = [];
       medians.forEach((m, i) => {
@@ -151,6 +272,7 @@
             strokeAnimationSpeed: 1.5, delayBetweenStrokes: 120,
             charDataLoader: HP.charDataLoader
           });
+          if (lastFit) shiftInk(lastFit.size, lastFit.pad, lastFit.fit, lastFit.cx, lastFit.cy);
         } else if (inkWriter.updateDimensions) {
           try { inkWriter.updateDimensions({ width: size, height: size }); } catch (e) {}
         }
@@ -194,9 +316,30 @@
     opts = opts || {};
     const canvas = document.createElement("canvas");
     canvas.className = "pad-canvas";
+    // iOS Safari: 필기 중 텍스트 선택·콜아웃(복사/찾아보기)·강조 방지
+    canvas.style.userSelect = "none";
+    canvas.style.webkitUserSelect = "none";
+    canvas.style.webkitTouchCallout = "none";
+    canvas.style.webkitTapHighlightColor = "transparent";
+    canvas.style.touchAction = "none";
     mount.appendChild(canvas);
     const ctx = canvas.getContext("2d");
     let strokes = [], cur = null, size = 0, dpr = Math.min(window.devicePixelRatio || 1, 3);
+
+    function killSelection() {
+      const sel = window.getSelection && window.getSelection();
+      if (sel && sel.rangeCount) { try { sel.removeAllRanges(); } catch (e) {} }
+    }
+    function stopTouch(e) {
+      if (e.cancelable) e.preventDefault();
+      if (e.touches && e.touches.length === 1) killSelection();
+    }
+    function stopSelect(e) { if (e.cancelable) e.preventDefault(); }
+    canvas.addEventListener("touchstart", stopTouch, { passive: false });
+    canvas.addEventListener("touchmove", stopTouch, { passive: false });
+    canvas.addEventListener("contextmenu", stopSelect);
+    canvas.addEventListener("selectstart", stopSelect);
+    if (mount.addEventListener) { mount.addEventListener("selectstart", stopSelect); mount.addEventListener("contextmenu", stopSelect); }
 
     function resize() {
       const rect = canvas.getBoundingClientRect();
@@ -236,7 +379,8 @@
     function down(e) {
       if (e.button !== undefined && e.button > 0) return;
       e.preventDefault();
-      canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId);
+      killSelection();
+      try { canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId); } catch (err) {}
       cur = [pos(e)];
       strokes.push(cur);
       redraw();
@@ -258,13 +402,18 @@
     canvas.addEventListener("pointerup", up);
     canvas.addEventListener("pointercancel", up);
     canvas.addEventListener("pointerleave", up);
-    canvas.style.touchAction = "none";
     requestAnimationFrame(resize);
     window.addEventListener("resize", resize);
     return {
       canvas,
       clear() { strokes = []; redraw(); if (opts.onDraw) opts.onDraw(0); if (opts.onStrokeEnd) opts.onStrokeEnd(strokes); },
       undo() { strokes.pop(); redraw(); if (opts.onDraw) opts.onDraw(strokes.length); if (opts.onStrokeEnd) opts.onStrokeEnd(strokes); },
+      // 문항을 오가도 내가 쓴 글씨가 그대로 남도록 획 데이터를 복원
+      restore(list) {
+        strokes = (list || []).map(s => s.map(p => ({ x: p.x, y: p.y })));
+        redraw();
+        if (opts.onDraw) opts.onDraw(strokes.length);
+      },
       isEmpty: () => strokes.length === 0,
       strokeCount: () => strokes.length,
       strokes: () => strokes.map(s => s.map(p => ({ x: p.x, y: p.y }))),
