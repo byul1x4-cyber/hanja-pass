@@ -100,10 +100,11 @@ input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
 .gradecard.gj{background:linear-gradient(135deg,#4f7690 0%,#3c5a72 48%,#2b4256 100%);
   box-shadow:0 14px 30px -20px rgba(43,66,86,.9), inset 0 1px 0 rgba(255,255,255,.2)}
 .gradecard::after{
-  content:"";position:absolute;right:-40px;top:-50px;width:190px;height:190px;border-radius:50%;
+  content:"";pointer-events:none;position:absolute;right:-40px;top:-50px;width:190px;height:190px;border-radius:50%;
   background:radial-gradient(circle at 35% 35%, rgba(255,255,255,.22), rgba(255,255,255,0) 68%);
 }
 .gradecard__org{font-size:13px;opacity:.9;letter-spacing:.02em}
+.gradecard>*{position:relative;z-index:1}
 .gradecard__row{display:flex;align-items:flex-start;gap:12px;margin-top:2px}
 .gradecard__grade{font-family:var(--serif);font-size:44px;font-weight:800;line-height:1.06;letter-spacing:-.02em}
 .gradecard__change{

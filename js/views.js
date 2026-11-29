@@ -140,7 +140,8 @@
           menuItem("wrong", "오답노트", "틀린 글자·문제 다시 복습", "wrong", Object.keys(HP.state.wrong).length || "") +
           menuItem("stats", "학습 통계", "진도율·정답률·취약 유형", "stats") +
           "</div>") +
-        '<p class="tiny muted" style="text-align:center;margin:26px 0 6px;line-height:1.7">배정한자 자료: 한국어문회 공개 급수배정(5,978자) · 대한검정회 공개 선정한자(1,000자)<br>기출문제: 한국어문회 공개 기출 제113·114회 · 저작권은 한국어문회에 있습니다</p>';
+        '<p class="tiny muted" style="text-align:center;margin:26px 0 6px;line-height:1.7">배정한자 자료: 한국어문회 공개 급수배정(5,978자) · 대한검정회 공개 선정한자(1,000자)<br>' +
+        (HP.state.org === "gj" ? "기출문제: 대한검정회 공개 기출 제106회(6급) · 저작권은 대한검정회에 있습니다" : "기출문제: 한국어문회 공개 기출 제113·114회 · 저작권은 한국어문회에 있습니다") + "</p>";
     },
     mount(r, view) {
       view.querySelector("#btnGrade").addEventListener("click", HP.openGradePicker);
