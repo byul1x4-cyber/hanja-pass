@@ -111,7 +111,7 @@
       const words = t ? HP.wordsForChar(t.c) : [];
       const org = HP.org();
       const avail = HP.data.exams.filter(e => e.grade === g.id && e.org === HP.state.org);
-      return gradeCard() + progressStrip() +
+      return gradeCard() +
         (t ? '<section class="sec"><div class="sec-head"><i></i><h2>오늘의 한자</h2><span class="line"></span><button class="more" id="todayNew">다른 글자</button></div>' +
           '<div class="today"><div class="today__char">' + t.c + '</div><div class="today__meta">' +
           '<div class="today__label">' + org.name + " " + g.label + " 배정</div>" +

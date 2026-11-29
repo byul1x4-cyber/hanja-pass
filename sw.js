@@ -1,4 +1,4 @@
-const CACHE = "hanja-pass-v12";
+const CACHE = "hanja-pass-v13";
 const ASSETS = [
   "./", "./index.html", "./css/app.css",
   "./js/core.js", "./js/write.js", "./js/views.js", "./js/exam.js",
