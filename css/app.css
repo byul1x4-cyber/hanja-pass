@@ -791,3 +791,7 @@ body.is-focus .view{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
 .wp-guide .gw-ink svg{width:100%;height:100%;display:block}
 .wp-guide.playing .gw-outline{opacity:.3}
 .wp-guide .gw-outline{transition:opacity .28s}
+
+/* 퀴즈 결과 스크롤 */
+.ls-quiz #lqBody{overflow-y:auto;-webkit-overflow-scrolling:touch}
+.ls-quiz #lqBody>.result{flex:0 0 auto;justify-content:flex-start;margin:auto 0}

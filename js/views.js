@@ -1672,7 +1672,7 @@
     function finish() {
       completeCourseSession(c, i);
       bar.style.width = "100%";
-      body.innerHTML = '<div class="result" style="display:flex;flex-direction:column;justify-content:center;flex:1">' +
+      body.innerHTML = '<div class="result" style="display:flex;flex-direction:column;justify-content:flex-start">' +
         '<div class="muted" style="font-size:13.5px">제' + (i + 1) + "과 수업 결과</div>" +
         '<div class="score">' + correct + '<small> / ' + qs.length + "</small></div>" +
         '<div class="verdict ' + (correct / qs.length >= 0.7 ? "pass" : "fail") + '">' + (correct / qs.length >= 0.7 ? "수업 완료!" : "조금 더 복습해요") + "</div>" +

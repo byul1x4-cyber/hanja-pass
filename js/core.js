@@ -3,7 +3,7 @@
   "use strict";
   const HP = (window.HP = window.HP || {});
   const KEY = "hanjaPass.v1";
-  HP.BUILD = "20261129g";
+  HP.BUILD = "20261129h";
 
   HP.ORG = {
     aw: { id: "aw", name: "한국어문회", exam: "전국한자능력검정시험", cls: "", data: "data/aw.json" },
